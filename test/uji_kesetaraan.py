@@ -175,7 +175,7 @@ class VersiBaru:
             p = Pengamatan(nomor_frame=nomor, waktu=waktu_det, frame=object(), plot=None,
                            hasil=hasil, lebar=W, tinggi=H)
             if p.basi(sekarang): p = None
-        self.potret.proses(self.u.aktif, p, sekarang)
+        self.potret.proses(self.u.aktif, p)
         h = self.u.langkah(p, sekarang)
         fase = "SELESAI" if self.u.selesai else PETA[self.u.aktif.nama]
         return (h.maju, h.belok), fase, self.potret.jumlah, self.u.selesai
@@ -233,7 +233,7 @@ if __name__ == "__main__":
         ("ackermann", {"MODEL_KENDARAAN": "ackermann"}),
         ("timeout pendek", {"DURASI_TUNGGU_BLACK": 6.0, "DURASI_CARI_BLUE": 15.0, "DURASI_DEKATI_BLUE": 8.0}),
         ("cari < belok minimum", {"DURASI_CARI_BLUE": 5.0}),
-        ("jeda foto 0.4", {"JEDA_FOTO_BOXY": 0.4, "SUDUT_BELOK_KIRI": 45.0}),
+        ("toleransi foto 1%", {"TOLERANSI_TENGAH_BOXY": 0.01, "SUDUT_BELOK_KIRI": 45.0}),
         ("batas umur 0.3", {"BATAS_UMUR_DETEKSI": 0.3}),
     ]
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 300

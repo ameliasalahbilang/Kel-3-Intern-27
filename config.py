@@ -80,12 +80,9 @@ DURASI_MAJU_BUTA_GATE = 3.0  # detik maju lurus setelah target gate hilang
 BATAS_WAKTU_GATE = 120.0  # detik; batas mencari atau mendekati satu gate sebelum misi berhenti
 RASIO_UKURAN_BUOY_PASANGAN = 2.0  # lebar kotak hijau dan merah satu gate maksimal berbeda sekian kali
 TOLERANSI_LACAK_GATE = 0.08  # proporsi lebar frame; pergeseran maksimal gate yang dilacak antar pengamatan
-JEDA_FOTO_BOXY = 1.0  # detik antara foto BoxY
 MAKS_FOTO_BOXY = 1  # jumlah maksimum foto BoxY yang disimpan
-MARGIN_FRAME_BOXY = 0.02  # jarak minimum bbox BoxY dari tepi frame
-LUAS_MIN_FRAME_BOXY = 0.15  # luas minimum bbox sebagai proporsi luas frame
-FRAME_PENUH_BERTURUT_BOXY = 3  # frame baru berturut-turut sebelum foto disimpan
-FOLDER_FOTO = str(Path(__file__).resolve().parents[1] / "captures")
+TOLERANSI_TENGAH_BOXY = 0.02  # titik tengah bbox harus dalam 2% lebar dari garis tengah
+FOLDER_FOTO = str(Path(__file__).resolve().parent / "captures")
 
 # --------------------------------------------------------- 05_waypoint.py
 LAJU_WAYPOINT = 1.5  # m/s

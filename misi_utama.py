@@ -117,11 +117,12 @@ def misi(kapal):
             if pengamatan is not None and pengamatan.basi(sekarang):
                 pengamatan = None  # deteksi basi dianggap tidak ada
 
-            potret.proses(urutan.aktif, pengamatan, sekarang)
+            potret.proses(urutan.aktif, pengamatan)
             hasil = urutan.langkah(pengamatan, sekarang)
 
             cek_batas(hasil.maju, hasil.belok)
             kapal.gerak(hasil.maju, hasil.belok, config.DURASI_KONTROL)
+        potret.simpan_cadangan_saat_selesai()
         print(
             f"Misi buoy selesai. Foto BoxY tersimpan: "
             f"{potret.jumlah}/{MAKS_FOTO} di {config.FOLDER_FOTO}"

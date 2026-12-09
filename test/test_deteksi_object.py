@@ -3,7 +3,9 @@
 Tidak butuh kamera, YOLO, maupun kapal: semua memakai hasil deteksi buatan.
 """
 
+import sys
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest  # noqa: F401  (fixture monkeypatch)
@@ -611,60 +613,66 @@ def test_label_fase_gate_tetap_muncul_tanpa_angka_penghitungan():
 
 
 # ------------------------------------------------------------------- foto BoxY
-def test_foto_boxy_dimulai_saat_terlihat_setelah_black():
-    frame_stabil = config.FRAME_PENUH_BERTURUT_BOXY
-    assert foto.perlu_simpan_foto_boxy("CARI_BLUE", 1.0, 0, frame_stabil)
-    assert foto.perlu_simpan_foto_boxy("DEKATI_BLUE", 1.0, 0, frame_stabil)
-    assert foto.perlu_simpan_foto_boxy("BELOK_KIRI", 1.0, 0, frame_stabil)
-    assert not foto.perlu_simpan_foto_boxy("GATE", 10.0, 0, frame_stabil)
-    assert not foto.perlu_simpan_foto_boxy("TUNGGU_BLACK", 10.0, 0, frame_stabil)
+def test_boxy_di_tengah_memakai_toleransi_dan_memilih_yang_paling_dekat():
+    tepat = FakeBox(4, [310, 100, 330, 120])
+    dekat = FakeBox(4, [322, 100, 342, 120])
+    di_luar_toleransi = FakeBox(4, [323, 100, 343, 120])
+    gabungan = hasil_deteksi(dekat, tepat)
+
+    assert foto.boxy_di_tengah(hasil_deteksi(tepat), LEBAR) == (310, 100, 330, 120)
+    assert foto.boxy_di_tengah(hasil_deteksi(dekat), LEBAR) == (322, 100, 342, 120)
+    assert foto.boxy_di_tengah(hasil_deteksi(di_luar_toleransi), LEBAR) is None
+    assert foto.boxy_di_tengah(gabungan, LEBAR) == (310, 100, 330, 120)
 
 
-def test_foto_pertama_menunggu_satu_detik_sejak_fase_black_selesai():
-    frame_stabil = config.FRAME_PENUH_BERTURUT_BOXY
-    assert not foto.perlu_simpan_foto_boxy("CARI_BLUE", 0.99, 0, frame_stabil)
-    assert foto.perlu_simpan_foto_boxy("CARI_BLUE", 1.0, 0, frame_stabil)
-
-
-def test_foto_boxy_dibatasi_jumlahnya_dengan_jeda_satu_detik():
-    frame_stabil = config.FRAME_PENUH_BERTURUT_BOXY
-    assert foto.perlu_simpan_foto_boxy("CARI_BLUE", 1.0, 0, frame_stabil)
-    assert not foto.perlu_simpan_foto_boxy("CARI_BLUE", 0.99, 0, frame_stabil)
-    assert not foto.perlu_simpan_foto_boxy(
-        "CARI_BLUE", 2.0, foto.MAKS_FOTO, frame_stabil
-    )
-    assert not foto.perlu_simpan_foto_boxy("CARI_BLUE", 2.0, 0, frame_stabil - 1)
-
-
-def test_boxy_penuh_menolak_kotak_kecil_dan_terpotong():
-    kecil = hasil_deteksi(BOX_BOXY)
-    terpotong = hasil_deteksi(FakeBox(4, [0, 100, 400, 300]))
-    penuh = hasil_deteksi(BOX_BOXY_PENUH)
-
-    assert foto.boxy_penuh(kecil, LEBAR, TINGGI) is None
-    assert foto.boxy_penuh(terpotong, LEBAR, TINGGI) is None
-    assert foto.boxy_penuh(penuh, LEBAR, TINGGI) == (100, 100, 500, 300)
-
-
-def test_potret_boxy_hanya_memotret_frame_baru_dan_memakai_deteksi_segar(monkeypatch):
+def test_potret_boxy_memotret_saat_titik_tengah_sejajar_di_frame_baru(monkeypatch):
     disimpan = []
-    jam = [5.0]
-    monkeypatch.setattr(time, "monotonic", lambda: jam[0])
     monkeypatch.setattr(PotretBoxY, "_simpan", lambda self, p: disimpan.append(p.nomor_frame))
     fase = Biru()
     fase.mulai(0.0)
     potret = PotretBoxY()
 
-    assert not potret.proses(fase, None, 5.0)  # deteksi basi
-    assert not potret.proses(fase, pengamatan(nomor=1), 5.0)  # BoxY tidak terlihat
-    assert not potret.proses(fase, pengamatan(BOX_BOXY_PENUH, nomor=2), 5.0)
-    jam[0] = 6.5
-    assert not potret.proses(fase, pengamatan(BOX_BOXY_PENUH, nomor=2), 6.5)  # frame sama
-    assert not potret.proses(fase, pengamatan(BOX_BOXY_PENUH, nomor=3), 6.5)
-    assert potret.proses(fase, pengamatan(BOX_BOXY_PENUH, nomor=4), 6.5)
-    assert not potret.proses(fase, pengamatan(BOX_BOXY_PENUH, nomor=5), 6.5)
-    assert disimpan == [4]
+    assert not potret.proses(fase, pengamatan(BOX_BOXY_PENUH, nomor=1))
+    assert potret.proses(fase, pengamatan(BOX_BOXY, nomor=2))
+    assert not potret.proses(fase, pengamatan(BOX_BOXY, nomor=2))
+    assert disimpan == [2]
     assert potret.jumlah == 1
+
+
+def test_potret_boxy_menyimpan_frame_terbaru_sebagai_cadangan_saat_misi_selesai(
+    monkeypatch,
+):
+    disimpan = []
+    monkeypatch.setattr(PotretBoxY, "_simpan", lambda self, p: disimpan.append(p.nomor_frame))
+    potret = PotretBoxY()
+    fase = Biru()
+    fase.mulai(0.0)
+    assert not potret.proses(fase, pengamatan(BOX_BOXY_PENUH, nomor=8))
+
+    assert potret.simpan_cadangan_saat_selesai()
+    assert disimpan == [8]
+    assert potret.jumlah == 1
+    assert not potret.simpan_cadangan_saat_selesai()
+
+
+def test_simpan_foto_membuat_folder_dan_file_jpg(monkeypatch, tmp_path):
+    folder = tmp_path / "captures"
+    monkeypatch.setattr(config, "FOLDER_FOTO", str(folder))
+
+    def tulis_foto(path, gambar):
+        Path(path).write_bytes(b"foto")
+        return True
+
+    monkeypatch.setitem(sys.modules, "cv2", SimpleNamespace(imwrite=tulis_foto))
+    PotretBoxY()._simpan(pengamatan(BOX_BOXY, nomor=1))
+
+    file_foto = list(folder.glob("boxy_*.jpg"))
+    assert len(file_foto) == 1
+    assert file_foto[0].read_bytes() == b"foto"
+
+
+def test_folder_foto_default_berada_di_root_proyek():
+    assert Path(config.FOLDER_FOTO) == Path(config.__file__).resolve().parent / "captures"
 
 
 # -------------------------------------------------------------------- urutan
@@ -715,7 +723,7 @@ def test_config_bawaan_lolos_validasi():
 
 
 def test_validasi_menolak_nilai_yang_salah(monkeypatch):
-    monkeypatch.setattr(config, "JEDA_FOTO_BOXY", 0)
+    monkeypatch.setattr(config, "TOLERANSI_TENGAH_BOXY", -0.01)
     with pytest.raises(KapalError):
         validasi_config()
 
@@ -723,9 +731,7 @@ def test_validasi_menolak_nilai_yang_salah(monkeypatch):
 def test_validasi_menolak_konfigurasi_foto_yang_salah(monkeypatch):
     salah = [
         ("MAKS_FOTO_BOXY", -1),
-        ("MARGIN_FRAME_BOXY", 0.5),
-        ("LUAS_MIN_FRAME_BOXY", 0),
-        ("FRAME_PENUH_BERTURUT_BOXY", 0),
+        ("TOLERANSI_TENGAH_BOXY", 0.5),
     ]
     for nama, nilai in salah:
         asli = getattr(config, nama)

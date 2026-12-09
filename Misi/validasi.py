@@ -61,16 +61,10 @@ def validasi_config():
         config.DURASI_GATE_HILANG,
     ) <= 0:
         raise KapalError("Batas waktu tahap gate/blackB/blueB harus lebih besar dari 0.")
-    if config.JEDA_FOTO_BOXY <= 0:
-        raise KapalError("JEDA_FOTO_BOXY harus lebih besar dari 0.")
     if config.MAKS_FOTO_BOXY < 0:
         raise KapalError("MAKS_FOTO_BOXY tidak boleh kurang dari 0.")
-    if not 0 <= config.MARGIN_FRAME_BOXY < 0.5:
-        raise KapalError("MARGIN_FRAME_BOXY harus di antara 0 dan 0.5.")
-    if not 0 < config.LUAS_MIN_FRAME_BOXY <= 1:
-        raise KapalError("LUAS_MIN_FRAME_BOXY harus di antara 0 dan 1.")
-    if config.FRAME_PENUH_BERTURUT_BOXY <= 0:
-        raise KapalError("FRAME_PENUH_BERTURUT_BOXY harus lebih besar dari 0.")
+    if not 0 <= config.TOLERANSI_TENGAH_BOXY < 0.5:
+        raise KapalError("TOLERANSI_TENGAH_BOXY harus di antara 0 dan 0.5.")
     if config.DURASI_MAJU_BUTA_GATE <= 0:
         raise KapalError("DURASI_MAJU_BUTA_GATE harus lebih besar dari 0.")
     if config.BATAS_WAKTU_GATE <= 0:
