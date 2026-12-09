@@ -1,0 +1,7 @@
+# Dependensi runtime. Pasang dengan:  pip install -r requirements.txt
+# Untuk tes, pasang juga:             pip install pytest
+
+pymavlink        # komunikasi MAVLink ke ArduPilot (kapal.py)
+opencv-python    # kamera/video, preview, simpan foto (deteksi/visi.py, misi/foto.py)
+ultralytics      # YOLO (deteksi/visi.py)
+openvino         # runtime model OpenVINO; dipasang eksplisit agar tidak perlu internet saat di kapal
