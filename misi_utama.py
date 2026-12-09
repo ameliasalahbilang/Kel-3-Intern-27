@@ -17,7 +17,7 @@ Pengaturan ada di config.py, kontrol kapal di kapal.py (keduanya tidak diubah).
 import time
 
 import config
-from test.visi import Visi
+from deteksi.visi import Visi
 from kapal import KapalError, cek_batas, jalankan
 from misi import bola_hitam, gate
 from misi.biru import Biru
@@ -58,6 +58,8 @@ def _tampilkan(visi, teks_fase):
 
 
 def _label_fase(fase):
+    if isinstance(fase, Gate):
+        return f"{fase.nama} {fase.jumlah_gate}/{fase.JUMLAH_GATE}"
     return fase.nama
 
 

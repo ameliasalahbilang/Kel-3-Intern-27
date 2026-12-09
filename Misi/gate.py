@@ -1,18 +1,20 @@
-"""Fase gate: bergerak melewati gate hijau-merah sampai blackB masuk radar.
+"""Fase gate: melewati tiga pasangan buoy hijau-merah.
 
-Satu gate = sepasang buoy greenB + redB. Fase `Gate` mengerjakan gate satu per
-satu lewat tiga tahap:
+Satu gate = sepasang buoy greenB + redB. Pusat bounding box kedua buoy harus
+berada di rentang garis horizontal yang sama untuk menghitung gate. Jika
+pasangan hilang sebelum itu, tunggu DURASI_GATE_HILANG sebelum menganggapnya terlewati.
 
   MENCARI   : belum ada gate yang dikunci. Pilih pasangan buoy yang paling dekat
               ke KAPAL; begitu celahnya aman, gate itu dikunci sebagai target.
   MENDEKATI : arahkan titik tengah gate ke garis vertikal tengah frame lalu maju.
               Yang diikuti selalu gate yang dikunci, bukan pasangan lain yang
               kebetulan tampak lebih dekat ke garis horizontal.
-  LEWAT     : gate yang dikunci hilang dari frame selama DURASI_GATE_HILANG
-              (buoy keluar dari bidang pandang saat kapal tiba di gate). Kapal
-              maju lurus               DURASI_MAJU_BUTA_GATE detik lalu kembali mencari.
+  LEWAT     : gate terhitung; kapal maju lurus DURASI_MAJU_BUTA_GATE detik
+              sebelum kembali mencari.
 
-Fase ini selesai saat blackB masuk radar garis horizontal. Tidak ada penghitung gate.
+Fase ini selesai setelah tiga gate terhitung. Setelah 2/3, bila pencarian tidak
+menemukan pasangan selama DURASI_GATE_HILANG, fase selesai tanpa memaksa hitungan
+gate ketiga.
 
 Aturan pasangan buoy (lihat `semua_pasangan`): selisih y kecil, celah positif,
 ukuran kotak hijau dan merah mirip (kedalaman sama), dan tiap buoy dipakai
@@ -25,8 +27,7 @@ gate yang sudah dilewati. Batas waktu (BATAS_WAKTU_GATE) memakai jam nyata.
 """
 
 import config
-from misi.bola_hitam import black_di_radar_garis_horizontal
-from test.visi import nama_kelas
+from deteksi.visi import nama_kelas
 from misi.dasar import Fase, Hasil
 from kapal import KapalError
 
@@ -255,6 +256,7 @@ def perintah_belok_pencarian(arah):
 # ------------------------------------------------------------------------ fase
 class Gate(Fase):
     nama = "GATE"
+    JUMLAH_GATE = 3
 
     MENCARI = "MENCARI"
     MENDEKATI = "MENDEKATI"
@@ -268,13 +270,19 @@ class Gate(Fase):
         self._pernah_maju = False  # kapal sempat maju menuju target
         self._lama_hilang = None  # detik target hilang (None: target terlihat)
         self._lama_lewat = 0.0  # detik maju buta pada tahap LEWAT
+        self._lama_tanpa_pasangan = 0.0
         self._waktu_terakhir = None
         self._segar_sebelumnya = True
         self._mulai_tahap = None  # jam nyata saat tahap MENCARI/MENDEKATI dimulai
+        self._jumlah_gate = 0
 
     @property
     def tahap(self):
         return self._tahap
+
+    @property
+    def jumlah_gate(self):
+        return self._jumlah_gate
 
     def mulai(self, sekarang, sebelumnya=None):
         super().mulai(sekarang, sebelumnya)
@@ -294,25 +302,33 @@ class Gate(Fase):
             dt = 0.0  # kapal diam pada selang sebelumnya
         self._segar_sebelumnya = True
 
-        if black_di_radar_garis_horizontal(
-            pengamatan.hasil, pengamatan.tinggi
-        ):
-            print("blackB masuk radar; fase gate selesai.")
-            return Hasil(0.0, 0.0, selesai=True)
-
+        baru_mencari = False
         if self._tahap == self.LEWAT:
             hasil = self._lewat(dt, sekarang)
             if hasil is not None:
                 return hasil
             # Gate ini tuntas dan masih ada gate lagi: lanjut mencari pada
             # putaran yang sama, memakai pengamatan yang sama.
+            # Interval dt yang sama tidak dihitung ulang sebagai waktu tanpa gate.
+            baru_mencari = True
 
         pasangan = semua_pasangan(pengamatan.hasil, pengamatan.lebar, pengamatan.tinggi)
         if self._tahap == self.MENCARI:
+            if self._jumlah_gate == self.JUMLAH_GATE - 1:
+                if pasangan:
+                    self._lama_tanpa_pasangan = 0.0
+                elif not baru_mencari:
+                    self._lama_tanpa_pasangan += dt
+                    if self._lama_tanpa_pasangan >= config.DURASI_GATE_HILANG:
+                        print(
+                            "Tidak ada pasangan gate selama "
+                            f"{config.DURASI_GATE_HILANG:g} detik; fase gate selesai."
+                        )
+                        return Hasil(0.0, 0.0, selesai=True)
             return self._cari(
                 pasangan, pengamatan.hasil, pengamatan.lebar, sekarang
             )
-        return self._dekati(pasangan, pengamatan.lebar, dt, sekarang)
+        return self._dekati(pasangan, pengamatan.lebar, pengamatan.tinggi, dt)
 
     # ------------------------------------------------------------------ tahap
     def _periksa_batas_waktu(self, sekarang):
@@ -354,11 +370,13 @@ class Gate(Fase):
             return Hasil(*perintah_dari_pasangan(terdekat, lebar_frame))
         return Hasil(0.0, 0.0)
 
-    def _dekati(self, pasangan, lebar_frame, dt, sekarang):
+    def _dekati(self, pasangan, lebar_frame, tinggi_frame, dt):
         cocok = cari_pasangan_sama(self._target, pasangan)
         if cocok is not None:
             self._target = cocok
             self._lama_hilang = None
+            if self._pasangan_mengenai_rentang_garis(cocok, tinggi_frame):
+                return self._hitung_gate()
             perintah = perintah_dari_pasangan(cocok, lebar_frame)
             self._catat_maju(perintah)
             return Hasil(*perintah)
@@ -373,15 +391,31 @@ class Gate(Fase):
             # Mungkin hanya dropout atau buoy keluar dari frame: jangan berhenti
             # di depan gate, pertahankan arah.
             return Hasil(config.LAJU_KEJAR if self._pernah_maju else 0.0, 0.0)
-        if not self._pernah_maju:
-            self._lepas_target(sekarang)  # kapal belum pernah maju: lepaskan target
-            return Hasil(0.0, 0.0)
+        print(
+            f"Pasangan gate hilang selama {config.DURASI_GATE_HILANG:g} detik; "
+            "dianggap terlewati."
+        )
+        return self._hitung_gate()
+
+    @staticmethod
+    def _pasangan_mengenai_rentang_garis(pasangan, tinggi_frame):
+        """True bila pusat bbox greenB dan redB sama-sama di rentang garis."""
+        garis_y = tinggi_frame * config.POSISI_GARIS_HORIZONTAL
+        toleransi_y = tinggi_frame * config.TOLERANSI_BOLA_HITAM_GARIS
+        tengah_hijau_y = pasangan["hijau"][1]
+        tengah_merah_y = pasangan["merah"][1]
+        return (
+            abs(tengah_hijau_y - garis_y) <= toleransi_y
+            and abs(tengah_merah_y - garis_y) <= toleransi_y
+        )
+
+    def _hitung_gate(self):
+        self._jumlah_gate += 1
+        print(f"Gate {self._jumlah_gate}/{self.JUMLAH_GATE} terlewati.")
+        if self._jumlah_gate >= self.JUMLAH_GATE:
+            return Hasil(0.0, 0.0, selesai=True)
         self._tahap = self.LEWAT
         self._lama_lewat = 0.0
-        print(
-            f"Gate hilang dari frame; maju lurus {config.DURASI_MAJU_BUTA_GATE:g} detik "
-            "untuk menembus gate."
-        )
         return Hasil(config.LAJU_KEJAR, 0.0)
 
     def _lewat(self, dt, sekarang):
@@ -406,3 +440,4 @@ class Gate(Fase):
         self._pernah_maju = False
         self._lama_hilang = None
         self._lama_lewat = 0.0
+        self._lama_tanpa_pasangan = 0.0

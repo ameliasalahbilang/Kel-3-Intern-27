@@ -58,7 +58,7 @@ sesudah gate, jadi foto bukan fase berurutan).
 
 | Fase / aksi | Tahap | Selesai ketika |
 |---|---|---|
-| `Gate` | GATE | gate ke-`JUMLAH_GATE_MISI_PERTAMA` terlampaui |
+| `Gate` | GATE (count/3) | pusat bbox greenB dan redB sama-sama berada dalam rentang toleransi garis horizontal pada frame yang sama; pasangan yang hilang sebelum itu dihitung terlewati setelah 2 detik |
 | `BolaHitam` | TUNGGU_BLACK, BELOK_KIRI | belok kiri `SUDUT_BELOK_KIRI` tuntas (atau blueB terlihat) |
 | `Biru` | CARI_BLUE, DEKATI_BLUE | kotak blueB menyentuh garis horizontal |
 | `PotretBoxY` | aksi | maksimal `foto.MAKS_FOTO` foto, jeda `JEDA_FOTO_BOXY` |
