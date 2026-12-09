@@ -7,7 +7,7 @@ Dua tahap dalam satu fase:
 """
 
 import config
-from deteksi.visi import kelas_terdeteksi, nama_kelas
+from test.visi import kelas_terdeteksi, nama_kelas
 from kapal import KapalError
 from misi.bola_hitam import durasi_belok_minimum, perintah_belok_kiri
 from misi.dasar import Fase, Hasil

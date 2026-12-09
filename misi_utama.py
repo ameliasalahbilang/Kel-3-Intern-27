@@ -5,7 +5,7 @@ Jalankan dari folder root repository:
     python misi_utama.py
 
 File ini hanya merangkai bagian-bagiannya:
-  deteksi/visi.py        kamera + YOLO + preview  -> "pengamatan terbaru"
+  test/visi.py        kamera + YOLO + preview  -> "pengamatan terbaru"
   misi/validasi.py       pemeriksaan nilai config.py
   misi/gate.py           fase 1: tiga gate hijau-merah
   misi/bola_hitam.py     fase 2: tunggu blackB, belok kiri
@@ -17,7 +17,7 @@ Pengaturan ada di config.py, kontrol kapal di kapal.py (keduanya tidak diubah).
 import time
 
 import config
-from deteksi.visi import Visi
+from test.visi import Visi
 from kapal import KapalError, cek_batas, jalankan
 from misi import bola_hitam, gate
 from misi.biru import Biru

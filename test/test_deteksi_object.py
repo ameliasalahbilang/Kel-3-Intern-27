@@ -10,7 +10,7 @@ import pytest  # noqa: F401  (fixture monkeypatch)
 
 import config
 import misi_utama
-from deteksi.visi import Pengamatan
+from test.visi import Pengamatan
 from kapal import KapalError
 from misi import biru, bola_hitam, foto, gate
 from misi.biru import Biru

@@ -26,7 +26,7 @@ dengan `PYTHONPATH=.` (PowerShell: `$env:PYTHONPATH="."`), misalnya
     config.py              semua pengaturan (tidak diubah oleh pemecahan misi)
     kapal.py               pembungkus pymavlink: koneksi, mode, arm, gerak (tidak diubah)
     misi_utama.py          satu-satunya titik masuk; loop tipis
-    deteksi/
+    test/
       visi.py              kamera + YOLO + preview -> "pengamatan terbaru"
       test_deteksi_object.py   tes logika misi (tanpa kapal/kamera)
       best_openvino_model/     model YOLO
@@ -37,7 +37,7 @@ dengan `PYTHONPATH=.` (PowerShell: `$env:PYTHONPATH="."`), misalnya
       bola_hitam.py        fase 2: tunggu blackB, belok kiri 90 derajat
       biru.py              fase 3: cari blueB, dekati sampai menyentuh garis
       foto.py              aksi pendamping: foto BoxY
-    settings/              pra-uji koneksi, parameter, dan gerak
+    pra_uji/              pra-uji koneksi, parameter, dan gerak
 
 ## Cara kerja
 

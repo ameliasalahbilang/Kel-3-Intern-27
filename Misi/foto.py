@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 import config
-from deteksi.visi import kelas_terdeteksi
+from test.visi import kelas_terdeteksi
 from kapal import KapalError
 
 # Batas jumlah foto. Nilai ini sama dengan yang tertulis di kode sebelumnya

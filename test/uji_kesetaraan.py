@@ -32,7 +32,7 @@ from misi.bola_hitam import BolaHitam
 from misi.biru import Biru
 from misi import foto as modul_foto
 from misi.foto import PotretBoxY
-from deteksi.visi import Pengamatan
+from test.visi import Pengamatan
 
 # --- jam virtual (dipakai oleh kedua versi lewat time.monotonic) -----------------
 VT = [0.0]

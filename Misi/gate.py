@@ -6,7 +6,7 @@ DURASI_GATE_HILANG setelah kapal sempat maju menuju pasangan itu.
 """
 
 import config
-from deteksi.visi import nama_kelas
+from test.visi import nama_kelas
 from misi.dasar import Fase, Hasil
 
 
