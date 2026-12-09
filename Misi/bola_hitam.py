@@ -1,7 +1,8 @@
 """Misi 2: tunggu bola hitam di garis horizontal, lalu belok kiri perlahan.
 
 Dua tahap dalam satu fase:
-  TUNGGU_BLACK : maju pelan sampai blackB masuk toleransi garis horizontal.
+  TUNGGU_BLACK : saat blackB tidak terlihat, putar kiri untuk mencari; jika
+                 terlihat di luar toleransi garis, maju pelan.
   BELOK_KIRI   : berputar ke kiri sebesar SUDUT_BELOK_KIRI (berbasis waktu:
                  SUDUT_BELOK_KIRI / LAJU_PUTAR_MISI_2 detik).
 Fase selesai saat belok kiri tuntas, atau lebih awal bila blueB sudah terlihat
@@ -67,7 +68,11 @@ class BolaHitam(Fase):
         return self._belok_kiri(pengamatan, sekarang)
 
     def _tunggu_black(self, pengamatan, sekarang):
-        black_di_radar = pengamatan is not None and black_di_radar_garis_horizontal(
+        black_terlihat = (
+            pengamatan is not None
+            and config.KELAS_BOLA_HITAM in kelas_terdeteksi(pengamatan.hasil)
+        )
+        black_di_radar = black_terlihat and black_di_radar_garis_horizontal(
             pengamatan.hasil, pengamatan.tinggi
         )
         if black_di_radar:
@@ -80,6 +85,8 @@ class BolaHitam(Fase):
         if sekarang - self.waktu_mulai > config.DURASI_TUNGGU_BLACK:
             raise KapalError("Batas waktu menunggu deteksi blackB tercapai.")
         if pengamatan is not None:
+            if not black_terlihat:
+                return Hasil(*perintah_belok_kiri())
             return Hasil(config.LAJU_CARI_BLUE, 0.0)
         return Hasil(0.0, 0.0)
 

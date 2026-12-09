@@ -267,11 +267,17 @@ def test_black_harus_di_dalam_toleransi_garis_horizontal():
     assert not bola_hitam.black_di_radar_garis_horizontal(di_luar, 480)
 
 
-def test_tunggu_black_hanya_transisi_saat_black_masuk_radar():
+def test_tunggu_black_mencari_ke_kiri_saat_black_tidak_terdeteksi():
     fase = BolaHitam()
     fase.mulai(0.0)
 
     hasil = fase.langkah(pengamatan(), 1.0)
+    assert fase.nama == "TUNGGU_BLACK"
+    assert hasil == Hasil(*bola_hitam.perintah_belok_kiri())
+
+    hasil = fase.langkah(
+        pengamatan(FakeBox(2, [100, 100, 120, 120])), 1.25
+    )
     assert fase.nama == "TUNGGU_BLACK"
     assert hasil == Hasil(config.LAJU_CARI_BLUE, 0.0)
 
