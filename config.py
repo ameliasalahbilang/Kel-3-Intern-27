@@ -44,8 +44,8 @@ DAFTAR_GERAK = [
 
 # -------------------------------------------------- 04_deteksi_objek.py
 # Gunakan indeks webcam atau path file video.
-SUMBER_KAMERA = r"" # isi sumber kamera atau path video
-MODEL_YOLO = r"" # isi path yolo
+SUMBER_KAMERA = r"C:/Users/HP/Downloads/202612072052.mp4" # isi sumber kamera atau video
+MODEL_YOLO = r"C:/Users/HP/Desktop/UniversitasSebelasMaret/Course/Project_InternBengawan/Kel-3-Intern-27/deteksi/best_openvino_model" # isi path yolo
 CONFIDENCE_YOLO = 0.2  # confidence 5%
 KELAS_BOX_KUNING = "BoxY"
 KELAS_BOLA_HITAM = "blackB"
