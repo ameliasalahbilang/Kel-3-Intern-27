@@ -233,7 +233,6 @@ if __name__ == "__main__":
         ("ackermann", {"MODEL_KENDARAAN": "ackermann"}),
         ("timeout pendek", {"DURASI_TUNGGU_BLACK": 6.0, "DURASI_CARI_BLUE": 15.0, "DURASI_DEKATI_BLUE": 8.0}),
         ("cari < belok minimum", {"DURASI_CARI_BLUE": 5.0}),
-        ("toleransi foto 1%", {"TOLERANSI_TENGAH_BOXY": 0.01, "SUDUT_BELOK_KIRI": 45.0}),
         ("batas umur 0.3", {"BATAS_UMUR_DETEKSI": 0.3}),
     ]
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 300
