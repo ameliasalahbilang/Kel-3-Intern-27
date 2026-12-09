@@ -9,7 +9,7 @@ Fase selesai saat belok kiri tuntas, atau lebih awal bila blueB sudah terlihat
 """
 
 import config
-from test.visi import kelas_terdeteksi, nama_kelas
+from deteksi.visi import kelas_terdeteksi, nama_kelas
 from kapal import KapalError
 from misi.dasar import Fase, Hasil
 

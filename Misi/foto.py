@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 import config
-from test.visi import nama_kelas
+from deteksi.visi import nama_kelas
 from kapal import KapalError
 
 MAKS_FOTO = config.MAKS_FOTO_BOXY

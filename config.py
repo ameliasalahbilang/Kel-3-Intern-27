@@ -44,8 +44,8 @@ DAFTAR_GERAK = [
 
 # -------------------------------------------------- 04_deteksi_objek.py
 # Gunakan indeks webcam atau path file video.
-SUMBER_KAMERA = r"C:/Users/HP/Downloads//202612072052.mp4"  #isi sumber kamera atau video
-MODEL_YOLO = r"C:/Users/HP/Desktop/UniversitasSebelasMaret/Course/Project_InternBengawan/Kel-3-Intern-27/test/best_openvino_model" # isi path yolo
+SUMBER_KAMERA = r"D:/belajar_python/connect_sitl/src/202612072052.mp4"
+MODEL_YOLO = r"D:/belajar_python/materi-model-magang/best_openvino_model" # isi path yolo
 CONFIDENCE_YOLO = 0.2  # confidence 5%
 KELAS_BOX_KUNING = "BoxY"
 KELAS_BOLA_HITAM = "blackB"
@@ -75,8 +75,8 @@ BATAS_TUNGGU_DETEKSI = 120.0  # detik menunggu deteksi buoy sebelum arm
 DURASI_TUNGGU_BLACK = 120.0  # batas waktu menunggu blackB setelah gate
 DURASI_CARI_BLUE = 120.0  # batas waktu belok kiri mencari blueB
 DURASI_DEKATI_BLUE = 120.0  # batas waktu mendekati blueB
-DURASI_GATE_HILANG = 1.0  # gate yang dikunci tak terlihat selama ini -> masuk tahap maju buta
-DURASI_MAJU_BUTA_GATE = 3.0  # detik maju lurus setelah target gate hilang
+DURASI_GATE_HILANG = 2.0  # gate hilang sebelum garis selama ini -> dianggap terlewati
+DURASI_MAJU_BUTA_GATE = 3.0  # detik maju lurus setelah gate dihitung
 BATAS_WAKTU_GATE = 120.0  # detik; batas mencari atau mendekati satu gate sebelum misi berhenti
 RASIO_UKURAN_BUOY_PASANGAN = 2.0  # lebar kotak hijau dan merah satu gate maksimal berbeda sekian kali
 TOLERANSI_LACAK_GATE = 0.08  # proporsi lebar frame; pergeseran maksimal gate yang dilacak antar pengamatan
