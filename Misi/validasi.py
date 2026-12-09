@@ -32,8 +32,6 @@ def validasi_config():
         )
     if config.SUDUT_BELOK_KIRI <= 0:
         raise KapalError("SUDUT_BELOK_KIRI harus lebih besar dari 0.")
-    if config.JUMLAH_GATE_MISI_PERTAMA <= 0:
-        raise KapalError("JUMLAH_GATE_MISI_PERTAMA harus lebih besar dari 0.")
     if not 0 < config.BATAS_TENGAH_KAMERA < 0.5:
         raise KapalError("BATAS_TENGAH_KAMERA harus di antara 0 dan 0.5.")
     if not 0 < config.TOLERANSI_TEPI_BUOY < 0.5:

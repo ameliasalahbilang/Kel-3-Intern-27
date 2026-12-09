@@ -457,7 +457,7 @@ def test_cari_pasangan_sama_memilih_yang_paling_dekat():
     assert gate.cari_pasangan_sama(target, []) is None
 
 
-# --------------------------------------------------- gate: tahap dan penghitung
+# --------------------------------------------------- gate: tahap dan transisi fase
 def test_gate_tanpa_pengamatan_berhenti():
     fase = Gate()
     fase.mulai(0.0)
@@ -513,29 +513,26 @@ def test_gate_hilang_sebentar_tidak_membuat_kapal_berhenti():
 
     for _ in range(3):  # 0,5 s hilang < DURASI_GATE_HILANG
         assert j.tick() == Hasil(config.LAJU_KEJAR, 0.0)
-    j.tick(*buoy_gate(320))  # muncul lagi: penghitung hilang direset
+    j.tick(*buoy_gate(320))  # muncul lagi: waktu target hilang direset
     for _ in range(3):
         j.tick()
 
     assert j.fase.tahap == Gate.MENDEKATI
-    assert j.fase.gate_selesai == 0
 
 
-def test_gate_hilang_maju_buta_lalu_dihitung_terlampaui():
+def test_gate_hilang_maju_buta_lalu_kembali_mencari():
     j = gate_terkunci()
 
-    n = j.sampai(lambda: j.fase.gate_selesai == 1)
+    n = j.sampai(lambda: j.fase.tahap == Gate.MENCARI)
 
-    # Kapal terus maju sepanjang penantian + maju buta; berhenti hanya setelah dihitung.
     assert all(h == Hasil(config.LAJU_KEJAR, 0.0) for h in j.riwayat[:-1])
     lama = n * DT
     assert config.DURASI_GATE_HILANG + config.DURASI_MAJU_BUTA_GATE - DT <= lama
     assert lama <= config.DURASI_GATE_HILANG + config.DURASI_MAJU_BUTA_GATE + 2 * DT
-    assert j.fase.tahap == Gate.MENCARI  # lanjut mencari gate berikutnya
     assert j.riwayat[-1] == Hasil(0.0, 0.0)
 
 
-def test_gate_tidak_dihitung_bila_kapal_belum_maju_menuju_gate(monkeypatch):
+def test_target_gate_dilepas_bila_kapal_belum_maju(monkeypatch):
     monkeypatch.setattr(config, "MODEL_KENDARAAN", "katamaran")
     j = Jalan(Gate())
     j.tick(*buoy_gate(480))  # terkunci tetapi kapal baru berputar (maju 0)
@@ -543,37 +540,36 @@ def test_gate_tidak_dihitung_bila_kapal_belum_maju_menuju_gate(monkeypatch):
 
     j.sampai(lambda: j.fase.tahap == Gate.MENCARI)
 
-    assert j.fase.gate_selesai == 0
+    assert not j.riwayat[-1].selesai
 
 
-def test_gate_terakhir_menyelesaikan_fase():
-    j = gate_terkunci(jumlah_gate=1)
-
-    j.sampai(lambda: j.riwayat and j.riwayat[-1].selesai)
-
-    assert j.fase.gate_selesai == 1
-    assert j.riwayat[-1] == Hasil(0.0, 0.0, selesai=True)
-
-
-def test_gate_baru_dicari_setelah_gate_sebelumnya_terlampaui():
+def test_gate_tidak_mengakhiri_fase_saat_satu_gate_terlewati():
     j = gate_terkunci()
-    j.sampai(lambda: j.fase.gate_selesai == 1)
+
+    j.sampai(lambda: j.fase.tahap == Gate.MENCARI)
+
+    assert j.fase.tahap == Gate.MENCARI
+    assert not j.riwayat[-1].selesai
+
+
+def test_gate_berikutnya_dicari_setelah_gate_sebelumnya_dilewati():
+    j = gate_terkunci()
+    j.sampai(lambda: j.fase.tahap == Gate.MENCARI)
 
     j.tick(*buoy_gate(300, cy=200))  # gate kedua terlihat
 
     assert j.fase.tahap == Gate.MENDEKATI
-    assert j.fase.gate_selesai == 1
 
 
-def test_deteksi_basi_membekukan_penghitung_dan_menghentikan_kapal():
+def test_deteksi_basi_membekukan_waktu_gate_dan_menghentikan_kapal():
     j = gate_terkunci()
     sampai_lewat(j)
 
     for _ in range(20):  # 5 detik tanpa deteksi: tidak dihitung sebagai maju buta
         assert j.tick(basi=True) == Hasil(0.0, 0.0)
-    assert j.fase.tahap == Gate.LEWAT and j.fase.gate_selesai == 0
+    assert j.fase.tahap == Gate.LEWAT
 
-    n = j.sampai(lambda: j.fase.gate_selesai == 1)
+    n = j.sampai(lambda: j.fase.tahap == Gate.MENCARI)
     # Sisa maju buta tetap ~DURASI_MAJU_BUTA_GATE (tick pertama sesudah jeda tidak dihitung).
     assert config.DURASI_MAJU_BUTA_GATE / DT <= n <= config.DURASI_MAJU_BUTA_GATE / DT + 2
 
@@ -601,35 +597,17 @@ def test_gate_gagal_mendekati_melewati_batas_waktu():
         j.fase.langkah(pengamatan(*buoy_gate(320)), j.t + config.BATAS_WAKTU_GATE + 0.1)
 
 
-def test_gate_selesai_lalu_fase_berikutnya_langsung_dipanggil_pada_putaran_sama():
-    urutan = Urutan([Gate(jumlah_gate=1), BolaHitam(), Biru()])
+def test_black_di_radar_mengakhiri_gate_dan_memulai_fase_berikutnya():
+    urutan = Urutan([Gate(), BolaHitam(), Biru()])
     urutan.mulai(0.0)
-    t = 0.0
-    hasil = None
-    for i in range(200):
-        t += DT
-        boxes = buoy_gate(320) if t <= 1.0 else [BOX_BLACK_DI_RADAR]
-        hasil = urutan.langkah(pengamatan(*boxes, nomor=i), t)
-        if urutan.aktif.nama != "GATE":
-            break
+    hasil = urutan.langkah(pengamatan(BOX_BLACK_DI_RADAR), DT)
 
-    assert urutan.aktif.nama == "BELOK_KIRI"  # blackB sudah di radar saat gate tuntas
+    assert urutan.aktif.nama == "BELOK_KIRI"
     assert hasil == Hasil(0.0, -config.LAJU_PUTAR_MISI_2)
 
 
-def test_gate_selesai_tanpa_black_membuka_fase_tunggu_black():
-    urutan = Urutan([Gate(jumlah_gate=1), BolaHitam(), Biru()])
-    urutan.mulai(0.0)
-    t = 0.0
-    for i in range(200):
-        t += DT
-        boxes = buoy_gate(320) if t <= 1.0 else []
-        hasil = urutan.langkah(pengamatan(*boxes, nomor=i), t)
-        if urutan.aktif.nama != "GATE":
-            break
-
-    assert urutan.aktif.nama == "TUNGGU_BLACK"
-    assert hasil == Hasil(config.LAJU_CARI_BLUE, 0.0)
+def test_label_fase_gate_tetap_muncul_tanpa_angka_penghitungan():
+    assert misi_utama._label_fase(Gate()) == "GATE"
 
 
 # ------------------------------------------------------------------- foto BoxY

@@ -1,9 +1,10 @@
-"""Uji kesetaraan SEMENTARA: state machine lama (misi/04_deteksi_objek.py) vs hasil pecahan.
+"""Uji kesetaraan SEMENTARA: state machine lama vs hasil pecahan.
 
 Skenario deteksi acak yang sama dimasukkan ke keduanya, tick demi tick
 (DURASI_KONTROL = 0.2 s), lalu dibandingkan: perintah (maju, belok), fase,
-jumlah gate, jumlah foto, dan pesan kesalahan. Beberapa varian config diuji
-(katamaran/ackermann, batas waktu pendek, dst.) dan config dipulihkan sesudahnya.
+jumlah foto, dan pesan kesalahan. Skrip ini mendahului perubahan kriteria
+selesai fase gate (blackB di radar, bukan jumlah gate); hasilnya bukan validasi
+kesetaraan perilaku untuk alur gate saat ini.
 
     python deteksi/uji_kesetaraan.py        # 300 skenario per varian
     python deteksi/uji_kesetaraan.py 1000
@@ -159,7 +160,7 @@ class VersiAsli:
             maju, belok = asli._fase_cari_blue(sm, config.KELAS_BOLA_BIRU in kelas, sekarang)
         elif sm.fase == "DEKATI_BLUE":
             maju, belok = asli._fase_dekati_blue(sm, bola_biru, sekarang)
-        return (maju, belok), sm.fase, sm.gate_selesai, self.jumlah, sm.fase == "SELESAI"
+        return (maju, belok), sm.fase, self.jumlah, sm.fase == "SELESAI"
 
 # --- versi BARU ---------------------------------------------------------------
 PETA = {"GATE": "GATE", "TUNGGU_BLACK": "TUNGGU_BLACK", "BELOK_KIRI": "CARI_BLUE",
@@ -177,7 +178,7 @@ class VersiBaru:
         self.potret.proses(self.u.aktif, p, sekarang)
         h = self.u.langkah(p, sekarang)
         fase = "SELESAI" if self.u.selesai else PETA[self.u.aktif.nama]
-        return (h.maju, h.belok), fase, self.gate.gate_selesai, self.potret.jumlah, self.u.selesai
+        return (h.maju, h.belok), fase, self.potret.jumlah, self.u.selesai
 
 modul_foto.PotretBoxY._simpan = lambda self, pengamatan: None  # tanpa cv2/disk
 
@@ -204,7 +205,7 @@ def jalankan_satu(seed, n_tick=700):
         if ra[0] == "err":
             error = ra[1]; break
         fase_dilihat.add(ra[2])
-        if ra[5]:
+        if ra[4]:
             selesai = True; break
     return True, "", fase_dilihat, selesai, error
 
@@ -232,7 +233,7 @@ if __name__ == "__main__":
         ("ackermann", {"MODEL_KENDARAAN": "ackermann"}),
         ("timeout pendek", {"DURASI_TUNGGU_BLACK": 6.0, "DURASI_CARI_BLUE": 15.0, "DURASI_DEKATI_BLUE": 8.0}),
         ("cari < belok minimum", {"DURASI_CARI_BLUE": 5.0}),
-        ("gate=2, jeda foto 0.4", {"JUMLAH_GATE_MISI_PERTAMA": 2, "JEDA_FOTO_BOXY": 0.4, "SUDUT_BELOK_KIRI": 45.0}),
+        ("jeda foto 0.4", {"JEDA_FOTO_BOXY": 0.4, "SUDUT_BELOK_KIRI": 45.0}),
         ("batas umur 0.3", {"BATAS_UMUR_DETEKSI": 0.3}),
     ]
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 300

@@ -58,8 +58,6 @@ def _tampilkan(visi, teks_fase):
 
 
 def _label_fase(fase):
-    if isinstance(fase, Gate):
-        return f"{fase.nama} {fase.gate_selesai}/{fase.jumlah_gate}"
     return fase.nama
 
 
@@ -78,7 +76,7 @@ def _tunggu_gate(kapal, visi, gate_terdeteksi):
     batas = time.monotonic() + config.BATAS_TUNGGU_DETEKSI
     while not gate_terdeteksi.is_set() and time.monotonic() < batas:
         visi.periksa_error()
-        _tampilkan(visi, f"MENCARI_GATE 0/{config.JUMLAH_GATE_MISI_PERTAMA}")
+        _tampilkan(visi, "MENCARI_GATE")
         kapal.baca(timeout=0.1)
     visi.periksa_error()
     if not gate_terdeteksi.is_set():

@@ -1,4 +1,4 @@
-"""Misi 1: melewati tiga gate hijau-merah.
+"""Fase gate: bergerak melewati gate hijau-merah sampai blackB masuk radar.
 
 Satu gate = sepasang buoy greenB + redB. Fase `Gate` mengerjakan gate satu per
 satu lewat tiga tahap:
@@ -10,21 +10,22 @@ satu lewat tiga tahap:
               kebetulan tampak lebih dekat ke garis horizontal.
   LEWAT     : gate yang dikunci hilang dari frame selama DURASI_GATE_HILANG
               (buoy keluar dari bidang pandang saat kapal tiba di gate). Kapal
-              TIDAK berhenti: ia maju lurus DURASI_MAJU_BUTA_GATE detik supaya
-              benar-benar menembus gate, baru gate dihitung terlampaui.
+              maju lurus               DURASI_MAJU_BUTA_GATE detik lalu kembali mencari.
+
+Fase ini selesai saat blackB masuk radar garis horizontal. Tidak ada penghitung gate.
 
 Aturan pasangan buoy (lihat `semua_pasangan`): selisih y kecil, celah positif,
 ukuran kotak hijau dan merah mirip (kedalaman sama), dan tiap buoy dipakai
 paling banyak satu pasangan, sehingga hijau gate dekat tidak dipasangkan dengan
 merah gate jauh.
 
-Deteksi basi (pengamatan None) membuat kapal berhenti dan membekukan penghitung
-"gate hilang" dan "maju buta", jadi gangguan YOLO tidak dihitung sebagai "gate
-sudah lewat". Batas waktu (BATAS_WAKTU_GATE) memakai jam nyata, jadi tetap
-berlaku walau deteksi macet.
+Deteksi basi (pengamatan None) membuat kapal berhenti dan membekukan waktu
+"gate hilang" dan "maju buta", jadi gangguan YOLO tidak disalahartikan sebagai
+gate yang sudah dilewati. Batas waktu (BATAS_WAKTU_GATE) memakai jam nyata.
 """
 
 import config
+from misi.bola_hitam import black_di_radar_garis_horizontal
 from test.visi import nama_kelas
 from misi.dasar import Fase, Hasil
 from kapal import KapalError
@@ -259,12 +260,8 @@ class Gate(Fase):
     MENDEKATI = "MENDEKATI"
     LEWAT = "LEWAT"
 
-    def __init__(self, jumlah_gate=None):
+    def __init__(self):
         super().__init__()
-        self.jumlah_gate = (
-            config.JUMLAH_GATE_MISI_PERTAMA if jumlah_gate is None else jumlah_gate
-        )
-        self.gate_selesai = 0
         self._tahap = self.MENCARI
         self._target = None  # pasangan gate yang dikunci
         self._arah_pencarian = 0
@@ -296,6 +293,12 @@ class Gate(Fase):
         if not self._segar_sebelumnya:
             dt = 0.0  # kapal diam pada selang sebelumnya
         self._segar_sebelumnya = True
+
+        if black_di_radar_garis_horizontal(
+            pengamatan.hasil, pengamatan.tinggi
+        ):
+            print("blackB masuk radar; fase gate selesai.")
+            return Hasil(0.0, 0.0, selesai=True)
 
         if self._tahap == self.LEWAT:
             hasil = self._lewat(dt, sekarang)
@@ -333,8 +336,7 @@ class Gate(Fase):
             self._pernah_maju = False
             self._lama_hilang = None
             print(
-                f"Gate {self.gate_selesai + 1}/{self.jumlah_gate} terkunci; "
-                "mulai mendekati."
+                "Pasangan gate terkunci; mulai mendekati."
             )
             self._catat_maju(perintah)
             return Hasil(*perintah)
@@ -372,7 +374,7 @@ class Gate(Fase):
             # di depan gate, pertahankan arah.
             return Hasil(config.LAJU_KEJAR if self._pernah_maju else 0.0, 0.0)
         if not self._pernah_maju:
-            self._lepas_target(sekarang)  # kapal belum pernah maju: tidak dihitung
+            self._lepas_target(sekarang)  # kapal belum pernah maju: lepaskan target
             return Hasil(0.0, 0.0)
         self._tahap = self.LEWAT
         self._lama_lewat = 0.0
@@ -383,19 +385,12 @@ class Gate(Fase):
         return Hasil(config.LAJU_KEJAR, 0.0)
 
     def _lewat(self, dt, sekarang):
-        """Maju lurus. Kembalikan None bila gate tuntas dan fase belum selesai."""
+        """Maju lurus melewati gate, lalu mulai mencari gate berikutnya."""
         self._lama_lewat += dt
         if self._lama_lewat < config.DURASI_MAJU_BUTA_GATE:
             return Hasil(config.LAJU_KEJAR, 0.0)
-        self.gate_selesai += 1
-        print(f"Gate {self.gate_selesai}/{self.jumlah_gate} terlampaui.")
+        print("Gate terlampaui; lanjut mencari.")
         self._lepas_target(sekarang)
-        if self.gate_selesai >= self.jumlah_gate:
-            print(
-                f"{self.jumlah_gate} gate selesai; "
-                "menunggu blackB berada di radar garis horizontal."
-            )
-            return Hasil(0.0, 0.0, selesai=True)
         return None
 
     # ----------------------------------------------------------------- bantu

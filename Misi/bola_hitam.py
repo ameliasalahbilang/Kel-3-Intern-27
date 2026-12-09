@@ -74,8 +74,7 @@ class BolaHitam(Fase):
             self._tahap = self.BELOK
             self.mulai_belok = sekarang
             print(
-                "blackB masuk toleransi garis setelah 3 gate; "
-                "mulai belok kiri 90 derajat perlahan."
+                "blackB masuk toleransi garis; mulai belok kiri perlahan."
             )
             return Hasil(*perintah_belok_kiri())
         if sekarang - self.waktu_mulai > config.DURASI_TUNGGU_BLACK:
