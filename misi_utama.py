@@ -83,9 +83,9 @@ def _tunggu_gate(kapal, visi, gate_terdeteksi):
     visi.periksa_error()
     if not gate_terdeteksi.is_set():
         raise KapalError(
-            "Gate aman tidak terdeteksi sebelum batas waktu. Dibutuhkan "
-            "pasangan greenB dan redB dengan celah yang cukup; satu buoy "
-            "atau dua buoy dengan warna sama tidak akan membuat kapal maju."
+            "Gate atau buoy untuk memulai pencarian tidak terdeteksi sebelum "
+            "batas waktu. Dibutuhkan pasangan greenB-redB yang aman atau "
+            "deteksi salah satu warna buoy."
         )
 
 
@@ -97,13 +97,13 @@ def misi(kapal):
         visi.mulai_kamera()
         _tunggu_frame_awal(kapal, visi)
 
-        gate_terdeteksi = visi.pantau(gate.gate_aman_terlihat)
+        gate_terdeteksi = visi.pantau(gate.pencarian_gate_dapat_dimulai)
         visi.mulai_deteksi()
         _tunggu_gate(kapal, visi, gate_terdeteksi)
 
         kapal.set_mode("GUIDED")
         kapal.pastikan_armed()
-        print("Pasangan buoy terdeteksi. Misi dimulai dari gate merah-hijau.")
+        print("Deteksi buoy ditemukan. Misi dimulai untuk mencari gate.")
         print(f"Foto BoxY akan disimpan di: {config.FOLDER_FOTO}")
 
         urutan = Urutan([Gate(), BolaHitam(), Biru()])

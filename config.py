@@ -44,7 +44,7 @@ DAFTAR_GERAK = [
 
 # -------------------------------------------------- 04_deteksi_objek.py
 # Gunakan indeks webcam atau path file video.
-SUMBER_KAMERA = r"C:/Users/HP/Downloads/202612072052.mp4" # isi sumber kamera atau video
+SUMBER_KAMERA = 0 #r"C:/Users/HP/Downloads//202612072052.mp4"  #isi sumber kamera atau video
 MODEL_YOLO = r"C:/Users/HP/Desktop/UniversitasSebelasMaret/Course/Project_InternBengawan/Kel-3-Intern-27/test/best_openvino_model" # isi path yolo
 CONFIDENCE_YOLO = 0.2  # confidence 5%
 KELAS_BOX_KUNING = "BoxY"
@@ -58,13 +58,13 @@ MODEL_KENDARAAN = "katamaran"  # "katamaran" atau "ackermann"
 POSISI_GARIS_HORIZONTAL = 0.8  # posisi garis dari atas frame (0.8 = 80%)
 TOLERANSI_BOLA_HITAM_GARIS = 0.15  # toleransi vertikal blackB dari garis
 BATAS_TENGAH_KAMERA = 0.15  # proporsi setengah lebar area tengah
-TOLERANSI_TEPI_BUOY = 0.2  # redam belok saat buoy mendekati tepi frame
+TOLERANSI_TEPI_BUOY = 0.05  # redam belok saat buoy mendekati tepi frame
 BATAS_SELISIH_Y_BUOY = 0.15  # pasangan harus berada pada kedalaman visual serupa
 RASIO_BUKA_AMAN_GATE = 1.0  # celah antarbouy minimal selebar buoy terbesar
 AMBANG_LUAS_BOLA_BIRU = 0.30  # proporsi frame; berhenti pada pendekatan dekat
 LAJU_KEJAR = 0.3  # m/s, maju di antara pasangan buoy
 LAJU_KOREKSI_ACKERMANN = 0.1  # m/s saat mengoreksi arah tanpa berhenti total
-LAJU_PUTAR = 12.0  # derajat/detik, target di kiri/kanan
+LAJU_PUTAR = 18.0  # derajat/detik, target di kiri/kanan
 LAJU_PUTAR_MISI_2 = 8.0  # derajat/detik; belok kiri perlahan setelah blackB
 LAJU_CARI_BLUE = 0.2  # m/s, bergerak pelan supaya belokan kapal terasa
 SUDUT_BELOK_KIRI = 90.0  # derajat minimum sebelum mulai mendekati blueB
@@ -76,8 +76,16 @@ DURASI_TUNGGU_BLACK = 120.0  # batas waktu menunggu blackB setelah gate
 DURASI_CARI_BLUE = 120.0  # batas waktu belok kiri mencari blueB
 DURASI_DEKATI_BLUE = 120.0  # batas waktu mendekati blueB
 JUMLAH_GATE_MISI_PERTAMA = 3
-DURASI_GATE_HILANG = 1.0  # deteksi hilang selama ini baru dihitung terlampaui
+DURASI_GATE_HILANG = 1.0  # gate yang dikunci tak terlihat selama ini -> masuk tahap maju buta
+DURASI_MAJU_BUTA_GATE = 3.0  # detik maju lurus setelah gate hilang, baru gate dihitung terlampaui
+BATAS_WAKTU_GATE = 120.0  # detik; batas mencari atau mendekati satu gate sebelum misi berhenti
+RASIO_UKURAN_BUOY_PASANGAN = 2.0  # lebar kotak hijau dan merah satu gate maksimal berbeda sekian kali
+TOLERANSI_LACAK_GATE = 0.08  # proporsi lebar frame; pergeseran maksimal gate yang dilacak antar pengamatan
 JEDA_FOTO_BOXY = 1.0  # detik antara foto BoxY
+MAKS_FOTO_BOXY = 1  # jumlah maksimum foto BoxY yang disimpan
+MARGIN_FRAME_BOXY = 0.02  # jarak minimum bbox BoxY dari tepi frame
+LUAS_MIN_FRAME_BOXY = 0.15  # luas minimum bbox sebagai proporsi luas frame
+FRAME_PENUH_BERTURUT_BOXY = 3  # frame baru berturut-turut sebelum foto disimpan
 FOLDER_FOTO = str(Path(__file__).resolve().parents[1] / "captures")
 
 # --------------------------------------------------------- 05_waypoint.py

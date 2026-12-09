@@ -64,6 +64,7 @@ def box_biru(tengah_x_norm, atas_y_norm, bawah_y_norm):
 
 BOX_BLACK_DI_RADAR = FakeBox(2, [100, 440, 120, 460])
 BOX_BOXY = FakeBox(4, [300, 100, 340, 140])
+BOX_BOXY_PENUH = FakeBox(4, [100, 100, 500, 300])
 
 
 def biru_tahap_dekati(mulai=0.0):
@@ -75,12 +76,53 @@ def biru_tahap_dekati(mulai=0.0):
     return fase
 
 
-def gate_hampir_selesai():
-    fase = Gate()
-    fase.gate_selesai = 2
-    fase.gate_pernah_dilewati = True
-    fase.gate_hilang_sejak = 10.0
-    return fase
+DT = 0.25  # pecahan biner, supaya penjumlahan waktu di tes persis
+
+
+def buoy_gate(cx, cy=300, lebar=40, jarak=160):
+    """Buoy hijau (kiri) dan merah (kanan) berpusat di (cx, cy); celahnya aman."""
+    def kotak(kelas, x):
+        return FakeBox(kelas, [x - lebar / 2, cy - lebar / 2, x + lebar / 2, cy + lebar / 2])
+
+    return [kotak(0, cx - jarak / 2), kotak(1, cx + jarak / 2)]
+
+
+class Jalan:
+    """Menjalankan satu fase tick demi tick (selang DT) dan mencatat hasilnya."""
+
+    def __init__(self, fase, t=0.0):
+        self.fase = fase
+        self.t = t
+        self.fase.mulai(t)
+        self.riwayat = []
+
+    def tick(self, *boxes, basi=False):
+        self.t += DT
+        pengamatan_ = None if basi else pengamatan(*boxes, nomor=len(self.riwayat) + 1)
+        hasil = self.fase.langkah(pengamatan_, self.t)
+        self.riwayat.append(hasil)
+        return hasil
+
+    def sampai(self, syarat, *boxes, maks=200, basi=False):
+        """Tick terus (dengan `boxes` yang sama) sampai syarat() benar; kembalikan jumlah tick."""
+        for n in range(1, maks + 1):
+            self.tick(*boxes, basi=basi)
+            if syarat():
+                return n
+        raise AssertionError("syarat tidak terpenuhi dalam batas tick")
+
+
+def gate_terkunci(**kw):
+    """Jalan yang sudah mengunci gate di tengah frame dan sempat maju."""
+    j = Jalan(Gate(**kw))
+    j.tick(*buoy_gate(320))
+    assert j.fase.tahap == Gate.MENDEKATI
+    return j
+
+
+def sampai_lewat(j):
+    """Lanjutkan dari gate_terkunci() sampai gate hilang dan tahap LEWAT dimulai."""
+    return j.sampai(lambda: j.fase.tahap == Gate.LEWAT)
 
 
 # ------------------------------------------------------------- gate: pasangan
@@ -136,6 +178,59 @@ def test_gate_aman_terlihat_dipakai_sebagai_syarat_sebelum_arm():
     assert gate.gate_aman_terlihat(aman)
     assert not gate.gate_aman_terlihat(sempit)
     assert not gate.gate_aman_terlihat(kosong)
+
+
+def test_satu_warna_buoy_memulai_pencarian_gate():
+    hijau = pengamatan(FakeBox(0, [100, 100, 140, 140]))
+    merah = pengamatan(FakeBox(1, [100, 100, 140, 140]))
+    campuran_tidak_valid = pengamatan(
+        FakeBox(0, [200, 100, 240, 140]),
+        FakeBox(1, [245, 100, 285, 140]),
+    )
+    kosong = pengamatan()
+
+    assert gate.pencarian_gate_dapat_dimulai(hijau)
+    assert gate.pencarian_gate_dapat_dimulai(merah)
+    assert not gate.pencarian_gate_dapat_dimulai(campuran_tidak_valid)
+    assert not gate.pencarian_gate_dapat_dimulai(kosong)
+
+
+def test_hijau_memerintahkan_belok_kanan_dan_merah_ke_kiri(monkeypatch):
+    monkeypatch.setattr(config, "MODEL_KENDARAAN", "katamaran")
+    j_hijau = Jalan(Gate())
+    j_merah = Jalan(Gate())
+
+    hasil_hijau = j_hijau.tick(FakeBox(0, [100, 100, 140, 140]))
+    hasil_merah = j_merah.tick(FakeBox(1, [100, 100, 140, 140]))
+
+    assert hasil_hijau == Hasil(0.0, config.LAJU_PUTAR)
+    assert hasil_merah == Hasil(0.0, -config.LAJU_PUTAR)
+
+
+def test_scan_satu_warna_berlanjut_sampai_pasangan_aman_ditemukan(monkeypatch):
+    monkeypatch.setattr(config, "MODEL_KENDARAAN", "katamaran")
+    j = Jalan(Gate())
+
+    assert j.tick(FakeBox(0, [100, 100, 140, 140])) == Hasil(
+        0.0, config.LAJU_PUTAR
+    )
+    assert j.tick(
+        FakeBox(0, [200, 100, 240, 140]),
+        FakeBox(1, [245, 100, 285, 140]),
+    ) == Hasil(0.0, config.LAJU_PUTAR)
+    assert j.tick() == Hasil(0.0, config.LAJU_PUTAR)
+
+    assert j.tick(*buoy_gate(320)) == Hasil(config.LAJU_KEJAR, 0.0)
+    assert j.fase.tahap == Gate.MENDEKATI
+
+
+def test_ackermann_maju_pelan_saat_scan_satu_warna(monkeypatch):
+    monkeypatch.setattr(config, "MODEL_KENDARAAN", "ackermann")
+    j = Jalan(Gate())
+
+    hasil = j.tick(FakeBox(0, [100, 100, 140, 140]))
+
+    assert hasil == Hasil(config.LAJU_KOREKSI_ACKERMANN, config.LAJU_PUTAR)
 
 
 def test_belok_gate_diredam_saat_bola_kanan_dekat_tepi(monkeypatch):
@@ -324,102 +419,45 @@ def test_dekati_blue_berhenti_saat_blue_hilang_dan_ada_batas_waktu():
         fase.langkah(pengamatan(), config.DURASI_DEKATI_BLUE + 0.1)
 
 
-# ------------------------------------------------------------ gate: penghitung
-def test_gate_ketiga_membuka_fase_tunggu_black():
-    urutan = Urutan([gate_hampir_selesai(), BolaHitam(), Biru()])
-    urutan.mulai(0.0)
-
-    hasil = urutan.langkah(pengamatan(), 10.0 + config.DURASI_GATE_HILANG)
-
-    assert urutan.fases[0].gate_selesai == 3
-    assert urutan.aktif.nama == "TUNGGU_BLACK"
-    assert hasil == Hasil(config.LAJU_CARI_BLUE, 0.0)
-
-
-def test_gate_ketiga_dan_black_di_radar_langsung_memulai_belok():
-    urutan = Urutan([gate_hampir_selesai(), BolaHitam(), Biru()])
-    urutan.mulai(0.0)
-
-    hasil = urutan.langkah(
-        pengamatan(BOX_BLACK_DI_RADAR), 10.0 + config.DURASI_GATE_HILANG
+# ------------------------------------------------- gate: pasangan buoy
+def test_hijau_gate_dekat_tidak_dipasangkan_dengan_merah_gate_jauh():
+    hasil = hasil_deteksi(
+        FakeBox(0, [250, 320, 310, 380]),  # hijau gate dekat (60 px)
+        FakeBox(1, [410, 322, 425, 337]),  # merah gate jauh (15 px), y mirip
     )
 
-    assert urutan.fases[0].gate_selesai == 3
-    assert urutan.aktif.nama == "BELOK_KIRI"
-    assert hasil == Hasil(0.0, -config.LAJU_PUTAR_MISI_2)
+    assert gate.semua_pasangan(hasil, LEBAR, TINGGI) == []
 
 
-def test_gate_dihitung_setelah_hilang_selama_batas_waktu():
-    gate_lewat, hilang_sejak, gate_pernah_dilewati = gate.perbarui_status_gate(
-        False, True, None, 10.0
-    )
-    assert (gate_lewat, hilang_sejak, gate_pernah_dilewati) == (False, 10.0, True)
-
-    gate_lewat, hilang_sejak, gate_pernah_dilewati = gate.perbarui_status_gate(
-        False, gate_pernah_dilewati, hilang_sejak, 10.0 + config.DURASI_GATE_HILANG
-    )
-    assert (gate_lewat, hilang_sejak, gate_pernah_dilewati) == (True, None, False)
-
-
-def test_gate_tidak_dihitung_jika_kapal_belum_maju_melewatinya():
-    assert gate.perbarui_status_gate(False, False, None, 10.0) == (False, None, False)
-
-
-def test_dropout_deteksi_singkat_mereset_timer_hilang_gate():
-    gate_lewat, hilang_sejak, gate_pernah_dilewati = gate.perbarui_status_gate(
-        False, True, None, 10.0
-    )
-    assert gate_lewat is False
-
-    assert gate.perbarui_status_gate(True, gate_pernah_dilewati, hilang_sejak, 10.5) == (
-        False,
-        None,
-        True,
+def test_satu_buoy_hanya_dipakai_satu_pasangan():
+    hasil = hasil_deteksi(
+        FakeBox(0, [200, 280, 240, 320]),
+        FakeBox(1, [380, 280, 420, 320]),
+        FakeBox(1, [480, 280, 520, 320]),
     )
 
-
-def test_gate_baru_yang_terlihat_menggantikan_gate_lama_dihitung():
-    pasangan_lama = {"hijau": (180.0, 200.0), "merah": (460.0, 200.0), "lebar_bola": 40.0}
-    pasangan_baru = {"hijau": (100.0, 210.0), "merah": (380.0, 210.0), "lebar_bola": 40.0}
-    fase = Gate()
-    fase.gate_pernah_dilewati = True
-    fase.gate_pasangan = pasangan_lama
-    perintah = (config.LAJU_KEJAR, 0.0)
-
-    fase.proses(True, perintah, 10.0, pasangan_baru)
-    assert fase.gate_selesai == 0
-
-    fase.proses(True, perintah, 10.0 + config.DURASI_GATE_HILANG, pasangan_baru)
-
-    assert fase.gate_selesai == 1
-    assert fase.gate_pasangan is pasangan_baru
-    assert fase.gate_pernah_dilewati
+    assert len(gate.semua_pasangan(hasil, LEBAR, TINGGI)) == 1
 
 
-def test_perubahan_kecil_posisi_pasangan_tidak_dianggap_gate_baru():
-    pasangan_lama = {"hijau": (180.0, 200.0), "merah": (460.0, 200.0), "lebar_bola": 40.0}
-    pasangan_bergeser = {"hijau": (190.0, 205.0), "merah": (470.0, 205.0), "lebar_bola": 42.0}
+def test_pelacakan_menoleransi_geser_lebih_dari_lebar_buoy_kecil():
+    lama = {"hijau": (100.0, 200.0), "merah": (200.0, 200.0), "lebar_bola": 10.0, "lebar_frame": 640}
+    geser_25 = {"hijau": (125.0, 200.0), "merah": (225.0, 200.0), "lebar_bola": 10.0, "lebar_frame": 640}
+    geser_80 = {"hijau": (180.0, 200.0), "merah": (280.0, 200.0), "lebar_bola": 10.0, "lebar_frame": 640}
 
-    assert gate.pasangan_gate_sama(pasangan_lama, pasangan_bergeser)
-
-
-def test_pilihan_gate_berubah_tetapi_gate_lama_masih_terdeteksi():
-    pasangan_lama = {"hijau": (180.0, 200.0), "merah": (460.0, 200.0), "lebar_bola": 40.0}
-    pasangan_lama_bergeser = {"hijau": (190.0, 205.0), "merah": (470.0, 205.0), "lebar_bola": 42.0}
-    pasangan_terpilih = {"hijau": (100.0, 210.0), "merah": (380.0, 210.0), "lebar_bola": 40.0}
-    fase = Gate()
-    fase.gate_pernah_dilewati = True
-    fase.gate_pasangan = pasangan_lama
-    perintah = (config.LAJU_KEJAR, 0.0)
-    kandidat = [pasangan_lama_bergeser, pasangan_terpilih]
-
-    fase.proses(True, perintah, 10.0, pasangan_terpilih, kandidat)
-    fase.proses(True, perintah, 10.0 + config.DURASI_GATE_HILANG, pasangan_terpilih, kandidat)
-
-    assert fase.gate_selesai == 0
-    assert fase.gate_hilang_sejak is None
+    assert gate.pasangan_gate_sama(lama, geser_25)
+    assert not gate.pasangan_gate_sama(lama, geser_80)
 
 
+def test_cari_pasangan_sama_memilih_yang_paling_dekat():
+    target = {"hijau": (100.0, 200.0), "merah": (200.0, 200.0), "lebar_bola": 40.0, "lebar_frame": 640}
+    jauh = {"hijau": (120.0, 200.0), "merah": (220.0, 200.0), "lebar_bola": 40.0, "lebar_frame": 640}
+    dekat = {"hijau": (102.0, 200.0), "merah": (202.0, 200.0), "lebar_bola": 40.0, "lebar_frame": 640}
+
+    assert gate.cari_pasangan_sama(target, [jauh, dekat]) is dekat
+    assert gate.cari_pasangan_sama(target, []) is None
+
+
+# --------------------------------------------------- gate: tahap dan penghitung
 def test_gate_tanpa_pengamatan_berhenti():
     fase = Gate()
     fase.mulai(0.0)
@@ -427,30 +465,207 @@ def test_gate_tanpa_pengamatan_berhenti():
     assert fase.langkah(None, 1.0) == Hasil(0.0, 0.0)
 
 
+def test_gate_mencari_diam_sampai_ada_gate():
+    j = Jalan(Gate())
+
+    assert j.tick() == Hasil(0.0, 0.0)
+    assert j.fase.tahap == Gate.MENCARI
+
+
+def test_gate_aman_dikunci_lalu_maju_lurus():
+    j = Jalan(Gate())
+
+    assert j.tick(*buoy_gate(320)) == Hasil(config.LAJU_KEJAR, 0.0)
+    assert j.fase.tahap == Gate.MENDEKATI
+
+
+def test_gate_dengan_celah_sempit_tidak_dikunci():
+    j = Jalan(Gate())
+
+    hasil = j.tick(FakeBox(0, [200, 100, 260, 160]), FakeBox(1, [280, 100, 340, 160]))
+
+    assert hasil == Hasil(0.0, 0.0)
+    assert j.fase.tahap == Gate.MENCARI
+
+
+def test_gate_diarahkan_ke_garis_vertikal_tengah(monkeypatch):
+    monkeypatch.setattr(config, "MODEL_KENDARAAN", "katamaran")
+
+    kanan = Jalan(Gate()).tick(*buoy_gate(480))
+    kiri = Jalan(Gate()).tick(*buoy_gate(160))
+
+    assert kanan.maju == 0.0 and abs(kanan.belok - 0.5 * config.LAJU_PUTAR) < 1e-9
+    assert kiri.maju == 0.0 and abs(kiri.belok + 0.5 * config.LAJU_PUTAR) < 1e-9
+
+
+def test_gate_yang_dikunci_diikuti_bukan_pasangan_lain_yang_tampak_lebih_dekat():
+    j = gate_terkunci()
+
+    # Gate lain di kanan tampak lebih bawah (lebih "dekat"), tetapi target tetap gate pertama.
+    hasil = j.tick(*buoy_gate(320, cy=310), *buoy_gate(520, cy=400))
+
+    assert hasil == Hasil(config.LAJU_KEJAR, 0.0)
+    assert j.fase.tahap == Gate.MENDEKATI
+
+
+def test_gate_hilang_sebentar_tidak_membuat_kapal_berhenti():
+    j = gate_terkunci()
+
+    for _ in range(3):  # 0,5 s hilang < DURASI_GATE_HILANG
+        assert j.tick() == Hasil(config.LAJU_KEJAR, 0.0)
+    j.tick(*buoy_gate(320))  # muncul lagi: penghitung hilang direset
+    for _ in range(3):
+        j.tick()
+
+    assert j.fase.tahap == Gate.MENDEKATI
+    assert j.fase.gate_selesai == 0
+
+
+def test_gate_hilang_maju_buta_lalu_dihitung_terlampaui():
+    j = gate_terkunci()
+
+    n = j.sampai(lambda: j.fase.gate_selesai == 1)
+
+    # Kapal terus maju sepanjang penantian + maju buta; berhenti hanya setelah dihitung.
+    assert all(h == Hasil(config.LAJU_KEJAR, 0.0) for h in j.riwayat[:-1])
+    lama = n * DT
+    assert config.DURASI_GATE_HILANG + config.DURASI_MAJU_BUTA_GATE - DT <= lama
+    assert lama <= config.DURASI_GATE_HILANG + config.DURASI_MAJU_BUTA_GATE + 2 * DT
+    assert j.fase.tahap == Gate.MENCARI  # lanjut mencari gate berikutnya
+    assert j.riwayat[-1] == Hasil(0.0, 0.0)
+
+
+def test_gate_tidak_dihitung_bila_kapal_belum_maju_menuju_gate(monkeypatch):
+    monkeypatch.setattr(config, "MODEL_KENDARAAN", "katamaran")
+    j = Jalan(Gate())
+    j.tick(*buoy_gate(480))  # terkunci tetapi kapal baru berputar (maju 0)
+    assert j.fase.tahap == Gate.MENDEKATI
+
+    j.sampai(lambda: j.fase.tahap == Gate.MENCARI)
+
+    assert j.fase.gate_selesai == 0
+
+
+def test_gate_terakhir_menyelesaikan_fase():
+    j = gate_terkunci(jumlah_gate=1)
+
+    j.sampai(lambda: j.riwayat and j.riwayat[-1].selesai)
+
+    assert j.fase.gate_selesai == 1
+    assert j.riwayat[-1] == Hasil(0.0, 0.0, selesai=True)
+
+
+def test_gate_baru_dicari_setelah_gate_sebelumnya_terlampaui():
+    j = gate_terkunci()
+    j.sampai(lambda: j.fase.gate_selesai == 1)
+
+    j.tick(*buoy_gate(300, cy=200))  # gate kedua terlihat
+
+    assert j.fase.tahap == Gate.MENDEKATI
+    assert j.fase.gate_selesai == 1
+
+
+def test_deteksi_basi_membekukan_penghitung_dan_menghentikan_kapal():
+    j = gate_terkunci()
+    sampai_lewat(j)
+
+    for _ in range(20):  # 5 detik tanpa deteksi: tidak dihitung sebagai maju buta
+        assert j.tick(basi=True) == Hasil(0.0, 0.0)
+    assert j.fase.tahap == Gate.LEWAT and j.fase.gate_selesai == 0
+
+    n = j.sampai(lambda: j.fase.gate_selesai == 1)
+    # Sisa maju buta tetap ~DURASI_MAJU_BUTA_GATE (tick pertama sesudah jeda tidak dihitung).
+    assert config.DURASI_MAJU_BUTA_GATE / DT <= n <= config.DURASI_MAJU_BUTA_GATE / DT + 2
+
+
+def test_gate_gagal_mencari_melewati_batas_waktu():
+    fase = Gate()
+    fase.mulai(0.0)
+
+    with pytest.raises(KapalError):
+        fase.langkah(pengamatan(), config.BATAS_WAKTU_GATE + 0.1)
+
+
+def test_batas_waktu_gate_berlaku_juga_saat_deteksi_macet():
+    fase = Gate()
+    fase.mulai(0.0)
+
+    with pytest.raises(KapalError):
+        fase.langkah(None, config.BATAS_WAKTU_GATE + 0.1)
+
+
+def test_gate_gagal_mendekati_melewati_batas_waktu():
+    j = gate_terkunci()
+
+    with pytest.raises(KapalError):
+        j.fase.langkah(pengamatan(*buoy_gate(320)), j.t + config.BATAS_WAKTU_GATE + 0.1)
+
+
+def test_gate_selesai_lalu_fase_berikutnya_langsung_dipanggil_pada_putaran_sama():
+    urutan = Urutan([Gate(jumlah_gate=1), BolaHitam(), Biru()])
+    urutan.mulai(0.0)
+    t = 0.0
+    hasil = None
+    for i in range(200):
+        t += DT
+        boxes = buoy_gate(320) if t <= 1.0 else [BOX_BLACK_DI_RADAR]
+        hasil = urutan.langkah(pengamatan(*boxes, nomor=i), t)
+        if urutan.aktif.nama != "GATE":
+            break
+
+    assert urutan.aktif.nama == "BELOK_KIRI"  # blackB sudah di radar saat gate tuntas
+    assert hasil == Hasil(0.0, -config.LAJU_PUTAR_MISI_2)
+
+
+def test_gate_selesai_tanpa_black_membuka_fase_tunggu_black():
+    urutan = Urutan([Gate(jumlah_gate=1), BolaHitam(), Biru()])
+    urutan.mulai(0.0)
+    t = 0.0
+    for i in range(200):
+        t += DT
+        boxes = buoy_gate(320) if t <= 1.0 else []
+        hasil = urutan.langkah(pengamatan(*boxes, nomor=i), t)
+        if urutan.aktif.nama != "GATE":
+            break
+
+    assert urutan.aktif.nama == "TUNGGU_BLACK"
+    assert hasil == Hasil(config.LAJU_CARI_BLUE, 0.0)
+
+
 # ------------------------------------------------------------------- foto BoxY
 def test_foto_boxy_dimulai_saat_terlihat_setelah_black():
-    assert foto.perlu_simpan_foto_boxy("CARI_BLUE", 1.0, 0, None, 10.0, True, 1, None)
-    assert foto.perlu_simpan_foto_boxy("DEKATI_BLUE", 1.0, 0, None, 10.0, True, 1, None)
-    assert foto.perlu_simpan_foto_boxy("BELOK_KIRI", 1.0, 0, None, 10.0, True, 1, None)
-    assert not foto.perlu_simpan_foto_boxy("GATE", 10.0, 0, None, 10.0, True, 1, None)
-    assert not foto.perlu_simpan_foto_boxy("TUNGGU_BLACK", 10.0, 0, None, 10.0, True, 1, None)
+    frame_stabil = config.FRAME_PENUH_BERTURUT_BOXY
+    assert foto.perlu_simpan_foto_boxy("CARI_BLUE", 1.0, 0, frame_stabil)
+    assert foto.perlu_simpan_foto_boxy("DEKATI_BLUE", 1.0, 0, frame_stabil)
+    assert foto.perlu_simpan_foto_boxy("BELOK_KIRI", 1.0, 0, frame_stabil)
+    assert not foto.perlu_simpan_foto_boxy("GATE", 10.0, 0, frame_stabil)
+    assert not foto.perlu_simpan_foto_boxy("TUNGGU_BLACK", 10.0, 0, frame_stabil)
 
 
 def test_foto_pertama_menunggu_satu_detik_sejak_fase_black_selesai():
-    assert not foto.perlu_simpan_foto_boxy("CARI_BLUE", 0.99, 0, None, 10.0, True, 1, None)
-    assert foto.perlu_simpan_foto_boxy("CARI_BLUE", 1.0, 0, None, 10.0, True, 1, None)
+    frame_stabil = config.FRAME_PENUH_BERTURUT_BOXY
+    assert not foto.perlu_simpan_foto_boxy("CARI_BLUE", 0.99, 0, frame_stabil)
+    assert foto.perlu_simpan_foto_boxy("CARI_BLUE", 1.0, 0, frame_stabil)
 
 
 def test_foto_boxy_dibatasi_jumlahnya_dengan_jeda_satu_detik():
-    assert foto.perlu_simpan_foto_boxy("CARI_BLUE", 1.0, 0, None, 10.0, True, 1, None)
-    assert not foto.perlu_simpan_foto_boxy("CARI_BLUE", 2.0, 1, 10.0, 10.99, True, 2, 1)
-    assert foto.perlu_simpan_foto_boxy("CARI_BLUE", 2.0, 1, 10.0, 11.0, True, 2, 1)
-    # Sudah mencapai batas: tidak ada foto lagi.
+    frame_stabil = config.FRAME_PENUH_BERTURUT_BOXY
+    assert foto.perlu_simpan_foto_boxy("CARI_BLUE", 1.0, 0, frame_stabil)
+    assert not foto.perlu_simpan_foto_boxy("CARI_BLUE", 0.99, 0, frame_stabil)
     assert not foto.perlu_simpan_foto_boxy(
-        "CARI_BLUE", 3.0, foto.MAKS_FOTO, 12.0, 13.0, True, 4, 3
+        "CARI_BLUE", 2.0, foto.MAKS_FOTO, frame_stabil
     )
-    assert not foto.perlu_simpan_foto_boxy("CARI_BLUE", 2.0, 1, 10.0, 11.0, False, 2, 1)
-    assert not foto.perlu_simpan_foto_boxy("CARI_BLUE", 2.0, 1, 10.0, 11.0, True, 1, 1)
+    assert not foto.perlu_simpan_foto_boxy("CARI_BLUE", 2.0, 0, frame_stabil - 1)
+
+
+def test_boxy_penuh_menolak_kotak_kecil_dan_terpotong():
+    kecil = hasil_deteksi(BOX_BOXY)
+    terpotong = hasil_deteksi(FakeBox(4, [0, 100, 400, 300]))
+    penuh = hasil_deteksi(BOX_BOXY_PENUH)
+
+    assert foto.boxy_penuh(kecil, LEBAR, TINGGI) is None
+    assert foto.boxy_penuh(terpotong, LEBAR, TINGGI) is None
+    assert foto.boxy_penuh(penuh, LEBAR, TINGGI) == (100, 100, 500, 300)
 
 
 def test_potret_boxy_hanya_memotret_frame_baru_dan_memakai_deteksi_segar(monkeypatch):
@@ -464,12 +679,14 @@ def test_potret_boxy_hanya_memotret_frame_baru_dan_memakai_deteksi_segar(monkeyp
 
     assert not potret.proses(fase, None, 5.0)  # deteksi basi
     assert not potret.proses(fase, pengamatan(nomor=1), 5.0)  # BoxY tidak terlihat
-    assert potret.proses(fase, pengamatan(BOX_BOXY, nomor=2), 5.0)
+    assert not potret.proses(fase, pengamatan(BOX_BOXY_PENUH, nomor=2), 5.0)
     jam[0] = 6.5
-    assert not potret.proses(fase, pengamatan(BOX_BOXY, nomor=2), 6.5)  # frame sama
-    assert potret.proses(fase, pengamatan(BOX_BOXY, nomor=3), 6.5)
-    assert disimpan == [2, 3]
-    assert potret.jumlah == 2
+    assert not potret.proses(fase, pengamatan(BOX_BOXY_PENUH, nomor=2), 6.5)  # frame sama
+    assert not potret.proses(fase, pengamatan(BOX_BOXY_PENUH, nomor=3), 6.5)
+    assert potret.proses(fase, pengamatan(BOX_BOXY_PENUH, nomor=4), 6.5)
+    assert not potret.proses(fase, pengamatan(BOX_BOXY_PENUH, nomor=5), 6.5)
+    assert disimpan == [4]
+    assert potret.jumlah == 1
 
 
 # -------------------------------------------------------------------- urutan
@@ -523,6 +740,36 @@ def test_validasi_menolak_nilai_yang_salah(monkeypatch):
     monkeypatch.setattr(config, "JEDA_FOTO_BOXY", 0)
     with pytest.raises(KapalError):
         validasi_config()
+
+
+def test_validasi_menolak_konfigurasi_foto_yang_salah(monkeypatch):
+    salah = [
+        ("MAKS_FOTO_BOXY", -1),
+        ("MARGIN_FRAME_BOXY", 0.5),
+        ("LUAS_MIN_FRAME_BOXY", 0),
+        ("FRAME_PENUH_BERTURUT_BOXY", 0),
+    ]
+    for nama, nilai in salah:
+        asli = getattr(config, nama)
+        monkeypatch.setattr(config, nama, nilai)
+        with pytest.raises(KapalError):
+            validasi_config()
+        monkeypatch.setattr(config, nama, asli)
+
+
+def test_validasi_menolak_konstanta_gate_yang_salah(monkeypatch):
+    salah = [
+        ("DURASI_MAJU_BUTA_GATE", 0),
+        ("BATAS_WAKTU_GATE", 0),
+        ("RASIO_UKURAN_BUOY_PASANGAN", 0.5),
+        ("TOLERANSI_LACAK_GATE", 0.5),
+    ]
+    for nama, nilai in salah:
+        asli = getattr(config, nama)
+        monkeypatch.setattr(config, nama, nilai)
+        with pytest.raises(KapalError):
+            validasi_config()
+        monkeypatch.setattr(config, nama, asli)
 
 
 def test_validasi_menolak_model_kendaraan_tidak_dikenal(monkeypatch):
@@ -621,21 +868,16 @@ class VisiPalsu:
 
 
 def adegan_misi_lengkap(t):
-    """Tiga gate (3 s terlihat, 1,5 s hilang), blackB, lalu blueB mendekat."""
+    """Tiga gate (terlihat 4 s lalu hilang 5 s), blackB, lalu blueB mendekat."""
     boxes = []
-    siklus = t % 4.5
-    if t < 13.5:
-        if siklus < 3.0:
-            geser = int(t // 4.5) * 20
-            boxes += [
-                FakeBox(0, [220 + geser, 100, 260 + geser, 140]),
-                FakeBox(1, [380 + geser, 100, 420 + geser, 140]),
-            ]
-    elif t < 16.0:
+    for k in range(3):
+        if 9.0 * k <= t < 9.0 * k + 4.0:
+            boxes += buoy_gate(320 + 20 * k)
+    if 26.0 <= t < 60.0:
         boxes += [BOX_BLACK_DI_RADAR]
-    elif 28.0 <= t < 40.0:
-        boxes += [FakeBox(3, [310, 200, 330, 200 + 15 * (t - 27.0)])]
-    if t > 16.0:
+    if 40.0 <= t < 60.0:
+        boxes += [FakeBox(3, [310, 200, 330, 200 + 15 * (t - 39.0)])]
+    if t > 27.0:
         boxes += [BOX_BOXY]
     return boxes
 
@@ -671,3 +913,36 @@ def test_misi_utama_berhenti_dengan_error_bila_gate_tidak_pernah_terlihat(monkey
         jalankan_misi_palsu(monkeypatch, lambda t: [])
 
     assert VisiPalsu.dibuat[0].ditutup  # tetap dibersihkan saat gagal
+
+
+def test_misi_utama_arm_dan_scan_saat_awal_hanya_green_terlihat(monkeypatch):
+    monkeypatch.setattr(config, "BATAS_WAKTU_GATE", 0.1)
+    waktu = WaktuPalsu()
+    monkeypatch.setattr(time, "monotonic", waktu)
+    monkeypatch.setattr(PotretBoxY, "_simpan", lambda self, p: None)
+    VisiPalsu.waktu = waktu
+    VisiPalsu.adegan = staticmethod(
+        lambda t: [FakeBox(0, [100, 100, 140, 140])]
+    )
+    VisiPalsu.dibuat = []
+    monkeypatch.setattr(misi_utama, "Visi", VisiPalsu)
+    kapal = KapalPalsu(waktu)
+
+    with pytest.raises(KapalError, match="Batas waktu mencari gate"):
+        misi_utama.misi(kapal)
+
+    assert kapal.armed
+    assert kapal.gerakan[0][2] == config.LAJU_PUTAR
+    assert VisiPalsu.dibuat[0].ditutup
+
+
+def test_misi_utama_berhenti_bila_gate_berikutnya_tidak_pernah_muncul(monkeypatch):
+    monkeypatch.setattr(config, "BATAS_WAKTU_GATE", 10.0)
+
+    def hanya_gate_pertama(t):
+        return buoy_gate(320) if t < 4.0 else []
+
+    with pytest.raises(KapalError):
+        jalankan_misi_palsu(monkeypatch, hanya_gate_pertama)
+
+    assert VisiPalsu.dibuat[0].ditutup

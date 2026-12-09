@@ -1,85 +1,109 @@
-"""Misi 3: foto BoxY.
+"""Aksi pendamping untuk menyimpan satu foto BoxY yang terlihat utuh.
 
-Ini AKSI pendamping, bukan fase berurutan. Foto diambil oportunistik selama
-kapal belok kiri, mencari, atau mendekati blueB, kapan pun BoxY terlihat.
-misi_utama.py memanggil `PotretBoxY.proses(...)` di setiap putaran.
+Foto hanya diambil setelah bounding box BoxY tidak terpotong tepi frame,
+ukurannya cukup besar, dan kondisi itu bertahan di beberapa frame baru.
 """
 
-import time
 from datetime import datetime
 from pathlib import Path
 
 import config
-from test.visi import kelas_terdeteksi
+from test.visi import nama_kelas
 from kapal import KapalError
 
-# Batas jumlah foto. Nilai ini sama dengan yang tertulis di kode sebelumnya
-# (jumlah_foto < 5). Pesan terminal lama menyebut "3 foto"; sekarang pesannya
-# mengikuti konstanta ini.
-MAKS_FOTO = 5
+MAKS_FOTO = config.MAKS_FOTO_BOXY
 
-# Fase tempat foto boleh diambil (BELOK_KIRI dulunya bagian dari CARI_BLUE).
 FASE_FOTO = ("BELOK_KIRI", "CARI_BLUE", "DEKATI_BLUE")
+
+
+def boxy_penuh(hasil, lebar_frame, tinggi_frame):
+    """Ambil bbox BoxY terbesar yang cukup besar dan tidak terpotong frame."""
+    if hasil.boxes is None:
+        return None
+
+    margin_x = lebar_frame * config.MARGIN_FRAME_BOXY
+    margin_y = tinggi_frame * config.MARGIN_FRAME_BOXY
+    luas_minimum = lebar_frame * tinggi_frame * config.LUAS_MIN_FRAME_BOXY
+    kandidat = []
+    for box in hasil.boxes:
+        if nama_kelas(hasil, box) != config.KELAS_BOX_KUNING:
+            continue
+        x1, y1, x2, y2 = box.xyxy[0].tolist()
+        lebar = x2 - x1
+        tinggi = y2 - y1
+        if (
+            x1 < margin_x
+            or y1 < margin_y
+            or x2 > lebar_frame - margin_x
+            or y2 > tinggi_frame - margin_y
+            or lebar <= 0
+            or tinggi <= 0
+            or lebar * tinggi < luas_minimum
+        ):
+            continue
+        kandidat.append((lebar * tinggi, (x1, y1, x2, y2)))
+    if not kandidat:
+        return None
+    return max(kandidat, key=lambda item: item[0])[1]
 
 
 def perlu_simpan_foto_boxy(
     fase,
     durasi_fase,
     jumlah_foto,
-    waktu_foto_terakhir,
-    sekarang,
-    boxy_terlihat,
-    nomor_frame,
-    frame_terakhir,
+    frame_penuh_berturut,
 ):
     return (
         fase in FASE_FOTO
-        and boxy_terlihat
-        and jumlah_foto < MAKS_FOTO
-        and (jumlah_foto > 0 or durasi_fase >= config.JEDA_FOTO_BOXY)
-        and nomor_frame != frame_terakhir
-        and (
-            waktu_foto_terakhir is None
-            or sekarang - waktu_foto_terakhir >= config.JEDA_FOTO_BOXY
-        )
+        and jumlah_foto < config.MAKS_FOTO_BOXY
+        and durasi_fase >= config.JEDA_FOTO_BOXY
+        and frame_penuh_berturut >= config.FRAME_PENUH_BERTURUT_BOXY
     )
 
 
 class PotretBoxY:
     def __init__(self):
         self.jumlah = 0
-        self.waktu_terakhir = None
         self.nomor_frame_terakhir = None
+        self._frame_penuh_berturut = 0
 
     def proses(self, fase, pengamatan, sekarang):
-        """Ambil foto bila syaratnya terpenuhi. Kembalikan True bila foto diambil.
+        """Simpan satu foto setelah BoxY penuh terdeteksi di tiga frame baru.
 
         `fase` adalah fase aktif (butuh `.nama` dan `.durasi(sekarang)`);
-        `pengamatan` bernilai None bila deteksi basi.
+        `pengamatan` bernilai None bila deteksi basi. Kembalikan True bila foto
+        diambil.
         """
-        if pengamatan is None:
+        if self.jumlah >= config.MAKS_FOTO_BOXY:
             return False
-        boxy_terlihat = config.KELAS_BOX_KUNING in kelas_terdeteksi(pengamatan.hasil)
+        if fase.nama not in FASE_FOTO or pengamatan is None:
+            self._frame_penuh_berturut = 0
+            self.nomor_frame_terakhir = None
+            return False
+        if pengamatan.nomor_frame == self.nomor_frame_terakhir:
+            return False
+        self.nomor_frame_terakhir = pengamatan.nomor_frame
+
+        boxy_bbox = boxy_penuh(
+            pengamatan.hasil,
+            pengamatan.lebar,
+            pengamatan.tinggi,
+        )
+        if boxy_bbox is None:
+            self._frame_penuh_berturut = 0
+            return False
+
+        self._frame_penuh_berturut += 1
         if not perlu_simpan_foto_boxy(
             fase.nama,
             fase.durasi(sekarang),
             self.jumlah,
-            self.waktu_terakhir,
-            sekarang,
-            boxy_terlihat,
-            pengamatan.nomor_frame,
-            self.nomor_frame_terakhir,
+            self._frame_penuh_berturut,
         ):
             return False
-        if self.jumlah == 0:
-            print(
-                f"BoxY terlihat setelah blackB; mulai mengambil "
-                f"{MAKS_FOTO} foto dengan jeda {config.JEDA_FOTO_BOXY:g} detik."
-            )
         self._simpan(pengamatan)
         self.jumlah += 1
-        self.nomor_frame_terakhir = pengamatan.nomor_frame
-        self.waktu_terakhir = time.monotonic()
+        print("BoxY utuh terdeteksi stabil; satu foto berhasil disimpan.")
         return True
 
     def _simpan(self, pengamatan):

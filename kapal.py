@@ -333,7 +333,7 @@ class Kapal:
 
     def gerak(self, maju, belok=0.0, durasi=5.0):
         """Bergerak selama `durasi` detik, perintah dikirim ulang 5x per detik."""
-        print(f"Gerak: maju {maju:+.1f} m/s, belok {belok:+.0f} deg/s, {durasi:g} s")
+        print(f"Gerak: maju {maju:+.1f} m/s, belok {belok:+.2f} deg/s, {durasi:g} s")
         self._ulangi(lambda: self.kirim_gerak(maju, belok), durasi)
 
 
