@@ -72,6 +72,16 @@ def gambar_panduan(cv2, gambar, pasangan):
         (255, 255, 255),
         2,
     )
+    garis_vertikal_black = round(
+        lebar * config.POSISI_GARIS_VERTIKAL_BOLA_HITAM
+    )
+    cv2.line(
+        gambar,
+        (garis_vertikal_black, 0),
+        (garis_vertikal_black, tinggi - 1),
+        (255, 255, 0),
+        2,
+    )
     cv2.line(
         gambar,
         (0, garis_horizontal),

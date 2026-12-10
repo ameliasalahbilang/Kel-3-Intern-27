@@ -44,8 +44,8 @@ DAFTAR_GERAK = [
 
 # -------------------------------------------------- 04_deteksi_objek.py
 # Gunakan indeks webcam atau path file video.
-SUMBER_KAMERA = r"D:/belajar_python/connect_sitl/src/202612072052.mp4"
-MODEL_YOLO = r"D:/belajar_python/Kel-3-Intern-27/deteksi/best_openvino_model" # isi path yolo
+SUMBER_KAMERA = 0 #r"C:/Users/HP/Downloads/202612072052.mp4"
+MODEL_YOLO = r"C:/Users/HP/Desktop/UniversitasSebelasMaret/Course/Project_InternBengawan/Kel-3-Intern-27/deteksi/best_openvino_model" # isi path yolo
 CONFIDENCE_YOLO = 0.5  # confidence 5%
 KELAS_BOX_KUNING = "BoxY"
 KELAS_BOLA_HITAM = "blackB"
@@ -57,16 +57,17 @@ UKURAN_PREVIEW = (640, 480)  # lebar, tinggi jendela
 MODEL_KENDARAAN = "katamaran"  # "katamaran" atau "ackermann"
 POSISI_GARIS_HORIZONTAL = 0.8  # posisi garis dari atas frame (0.8 = 80%)
 TOLERANSI_BOLA_HITAM_GARIS = 0.15  # toleransi vertikal blackB dari garis
+POSISI_GARIS_VERTIKAL_BOLA_HITAM = 0.1  # garis acuan x dari kiri frame
 BATAS_TENGAH_KAMERA = 0.15  # proporsi setengah lebar area tengah
 TOLERANSI_TEPI_BUOY = 0.05  # redam belok saat buoy mendekati tepi frame
 BATAS_SELISIH_Y_BUOY = 0.15  # pasangan harus berada pada kedalaman visual serupa
 RASIO_BUKA_AMAN_GATE = 1.0  # celah antarbouy minimal selebar buoy terbesar
 AMBANG_LUAS_BOLA_BIRU = 0.30  # proporsi frame; berhenti pada pendekatan dekat
-LAJU_KEJAR = 0.4  # m/s, maju di antara pasangan buoy
+LAJU_KEJAR = 2.0  # m/s, maju di antara pasangan buoy
 LAJU_KOREKSI_ACKERMANN = 0.8  # m/s saat mengoreksi arah tanpa berhenti total
-LAJU_PUTAR = 18.0  # derajat/detik, target di kiri/kanan
-LAJU_PUTAR_MISI_2 = 12.0  # derajat/detik; belok kiri perlahan setelah blackB
-LAJU_CARI_BLUE = 0.3  # m/s, bergerak pelan supaya belokan kapal terasa
+LAJU_PUTAR = 45.0  # derajat/detik, target di kiri/kanan
+LAJU_PUTAR_MISI_2 = 30.0  # derajat/detik; belok kiri perlahan setelah blackB
+LAJU_CARI_BLUE = 1.0  # m/s, bergerak pelan supaya belokan kapal terasa
 SUDUT_BELOK_KIRI = 90.0  # derajat minimum sebelum mulai mendekati blueB
 DURASI_KONTROL = 0.2  # detik; interval pendek agar MAVLink terus diproses
 BATAS_UMUR_DETEKSI = 1.0  # detik; deteksi basi membuat kapal berhenti

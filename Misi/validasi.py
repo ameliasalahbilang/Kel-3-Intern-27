@@ -46,6 +46,10 @@ def validasi_config():
         raise KapalError(
             "TOLERANSI_BOLA_HITAM_GARIS harus di antara 0 dan 0.5."
         )
+    if not 0 < config.POSISI_GARIS_VERTIKAL_BOLA_HITAM < 0.5:
+        raise KapalError(
+            "POSISI_GARIS_VERTIKAL_BOLA_HITAM harus di antara 0 dan 0.5."
+        )
     if config.DURASI_KONTROL <= 0:
         raise KapalError("DURASI_KONTROL harus lebih besar dari 0.")
     if config.BATAS_UMUR_DETEKSI <= 0:

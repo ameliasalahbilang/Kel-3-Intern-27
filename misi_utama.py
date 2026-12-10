@@ -33,25 +33,26 @@ WARNA_TIDAK = (0, 0, 255)
 
 
 def _tampilkan(visi, teks_fase):
-    """Gambar preview: teks fase, status blackB, dan garis hijau-merah gate."""
+    """Gambar preview: status blackB dan panduan garis gate/bola."""
     pengamatan = visi.terbaru()
-    black_di_radar = False
+    black_di_target = False
     pasangan = None
     if pengamatan is not None:
-        black_di_radar = bola_hitam.black_di_radar_garis_horizontal(
-            pengamatan.hasil, pengamatan.tinggi
+        black_di_target = bola_hitam.black_di_area_target(
+            pengamatan.hasil, pengamatan.lebar, pengamatan.tinggi
         )
         pasangan = gate.pasangan_terdekat_tengah(
             pengamatan.hasil, pengamatan.lebar, pengamatan.tinggi
         )
     teks_black = (
-        f"BLACK RADAR +/-{config.TOLERANSI_BOLA_HITAM_GARIS:.0%}: "
-        f"{'YA' if black_di_radar else 'TIDAK'}"
+        f"BLACK TARGET X<={config.POSISI_GARIS_VERTIKAL_BOLA_HITAM:.0%}, "
+        f"Y+/-{config.TOLERANSI_BOLA_HITAM_GARIS:.0%}: "
+        f"{'YA' if black_di_target else 'TIDAK'}"
     )
     visi.tampilkan(
         [
             (f"FASE: {teks_fase}", WARNA_FASE),
-            (teks_black, WARNA_YA if black_di_radar else WARNA_TIDAK),
+            (teks_black, WARNA_YA if black_di_target else WARNA_TIDAK),
         ],
         pasangan,
     )
