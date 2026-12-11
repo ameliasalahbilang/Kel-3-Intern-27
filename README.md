@@ -1,93 +1,88 @@
-# Kel-3-Intern-27: Misi ASV visual
+# Kel-3-Intern-27: Misi ASV Visual
 
-Program misi kapal (ArduPilot Rover/Boat, dua thruster) yang melewati tiga gate
-hijau-merah, menunggu bola hitam, belok kiri, lalu mendekati bola biru sambil
-memotret kotak kuning (BoxY). Deteksi memakai YOLO (OpenVINO) dari kamera atau video.
+Program misi kapal otonom (ArduPilot Rover/Boat, katamaran Ackermann) yang melewati tiga gate hijau-merah, menunggu bola hitam (`blackB`), berbelok kiri, lalu mendekati bola biru (`blueB`) sambil memotret kotak kuning (`BoxY`). Deteksi objek memakai YOLO (OpenVINO) dari kamera atau video.
 
 ## Menjalankan
 
-Selalu dari folder root repository:
+Jalankan selalu dari folder root repository:
 
-    pip install pymavlink opencv-python ultralytics
-    python misi_utama.py
+```bash
+pip install -r requirements.txt
+python misi_utama.py
+```
 
-1. Atur `config.py` (alamat kapal, `SUMBER_KAMERA`, `MODEL_YOLO`, laju, batas waktu).
-2. `misi_utama.py` memvalidasi config, membuka kamera dan YOLO, lalu **menunggu gate
-   yang aman terdeteksi** sebelum GUIDED dan arm.
-3. Misi berjalan otomatis. Tekan `q` di jendela preview atau `Ctrl+C` untuk berhenti;
-   kapal otomatis di-HOLD dan disarm.
+1. Atur `config.py` (alamat kapal `ALAMAT`, `SUMBER_KAMERA`, `MODEL_YOLO`, `MODEL_KENDARAAN`, laju, dan batas waktu).
+2. `misi_utama.py` memvalidasi `config.py`, membuka kamera dan model YOLO OpenVINO, lalu **menunggu gate aman atau salah satu warna buoy terdeteksi** sebelum masuk mode `GUIDED` dan `ARM`.
+3. Misi berjalan otomatis dengan pengiriman perintah MAVLink tiap `DURASI_KONTROL` (`0.2` detik) secara non-blocking agar preview tetap responsif. Tekan `q` di jendela preview atau `Ctrl+C` untuk berhenti; kapal otomatis di-`HOLD` dan disarm.
 
-`config_1.py` adalah profil awal kapal fisik, bukan konfigurasi aktif. Program masih
-mengimpor `config.py`; sebelum uji, salin nilai profil yang sudah diverifikasi ke
-`config.py`, lalu ganti `COMx` dan indeks kamera dengan perangkat aktual. Profil ini
-membatasi laju misi awal ke 0,5 m/s, meskipun batas kerasnya 2 m/s.
+## Menjalankan Versi Dua Model YOLO (`script2_mission/`)
 
-Skrip latihan di `settings/` mengimpor `config` dan `kapal` dari root, jadi jalankan
-dengan `PYTHONPATH=.` (PowerShell: `$env:PYTHONPATH="."`), misalnya
-`python settings/01_cek_koneksi.py`.
+Folder `script2_mission/` adalah skrip cadangan yang memisahkan deteksi menjadi dua model YOLO OpenVINO:
 
-## Struktur
+```bash
+cd script2_mission
+python misi_utama.py
+```
 
-    config.py              semua pengaturan (tidak diubah oleh pemecahan misi)
-    kapal.py               pembungkus pymavlink: koneksi, mode, arm, gerak (tidak diubah)
-    misi_utama.py          satu-satunya titik masuk; loop tipis
-    test/
-      visi.py              kamera + YOLO + preview -> "pengamatan terbaru"
-      test_deteksi_object.py   tes logika misi (tanpa kapal/kamera)
-      best_openvino_model/     model YOLO
-    misi/
-      dasar.py             kontrak fase (Hasil, Fase, Urutan)
-      validasi.py          validasi_config()
-      gate.py              fase 1: tiga gate hijau-merah
-      bola_hitam.py        fase 2: tunggu blackB, belok kiri 90 derajat
-      biru.py              fase 3: cari blueB, dekati sampai menyentuh garis
-      foto.py              aksi pendamping: foto BoxY
-    pra_uji/              pra-uji koneksi, parameter, dan gerak
+- **`deteksi/yoloawal/best_openvino_model/`** (`greenB`, `redB`): aktif otomatis saat pra-arm dan sepanjang fase `Gate`.
+- **`deteksi/yoloakhir/best_openvino_model/`** (`BoxY`, `blackB`, `blueB`): aktif otomatis begitu fase `Gate` selesai untuk menjalankan `BolaHitam`, `Biru`, dan pemotretan `BoxY`.
+- Kedua model dimuat sejak awal di `deteksi/visi.py` dan diganti secara *thread-safe* lewat `visi.pakai_model("awal" | "akhir")` tanpa jeda loading di tengah misi.
 
-## Cara kerja
+## Struktur Proyek
 
-`Visi` memegang dua thread (kamera dan YOLO) dan hanya menyediakan **pengamatan
-terbaru**: frame + hasil mentah YOLO. Ia tidak tahu apa-apa soal gate atau bola.
-Tiap fase menghitung sendiri yang ia perlukan dari hasil mentah itu.
+```text
+config.py                     semua pengaturan misi, kamera, batas aman, dan laju
+kapal.py                      pembungkus pymavlink: koneksi, mode, arm, kirim_gerak
+misi_utama.py                 titik masuk utama; loop preview, FPS, dan pengiriman MAVLink
+requirements.txt              daftar dependensi Python
+deteksi/
+  visi.py                     thread kamera + thread YOLO + jendela preview
+  best_openvino_model/        model YOLO26n format OpenVINO (5 kelas)
+  test_deteksi_object.py      unit test logika misi (tanpa kapal/kamera)
+  test_biru_alignment.py      unit test alignment fase Biru
+  uji_kesetaraan.py           skrip pembanding lama (tidak dipakai di alur utama)
+misi/
+  dasar.py                    kontrak fase (Hasil, Fase, Urutan)
+  validasi.py                 validasi_config() sebelum misi dimulai
+  gate.py                     fase 1: melewati hingga 3 gate greenB-redB
+  bola_hitam.py               fase 2: tunggu blackB di area target, lalu belok kiri 90°
+  biru.py                     fase 3: cari dan dekati blueB hingga menyentuh garis
+  foto.py                     aksi pendamping: memotret BoxY saat menyentuh garis tengah
+  test_bola_hitam.py          unit test lama untuk fase BolaHitam
+script2_mission/              versi misi cadangan dengan dua model YOLO (yoloawal & yoloakhir)
+captures/                     folder penyimpanan otomatis foto BoxY
+```
 
-Setiap fase memenuhi kontrak yang sama dan tidak menyentuh thread, kamera, maupun kapal:
+## Cara Kerja
 
-    class Fase:
-        def langkah(self, pengamatan, sekarang) -> Hasil(maju, belok, selesai)
+`Visi` menjalankan dua *thread* (pembaca kamera dan inferensi YOLO) dan menyediakan **pengamatan terbaru**: frame kamera, hasil mentah YOLO, serta dimensi frame. Modul ini tidak menyimpan logika misi; setiap fase menghitung keputusannya sendiri.
 
-`pengamatan` bernilai `None` bila deteksi belum ada atau lebih tua dari
-`BATAS_UMUR_DETEKSI`. `Urutan` menjalankan `[Gate(), BolaHitam(), Biru()]`: saat sebuah
-fase `selesai`, fase berikutnya mulai dan langsung dipanggil pada putaran yang sama.
-`PotretBoxY.proses(...)` dipanggil di setiap putaran (BoxY bisa terlihat di fase mana pun
-sesudah gate, jadi foto bukan fase berurutan).
+Setiap fase mengikuti kontrak:
 
-| Fase / aksi | Tahap | Selesai ketika |
+```python
+class Fase:
+    def langkah(self, pengamatan, sekarang) -> Hasil(maju, belok, selesai)
+```
+
+`pengamatan` bernilai `None` bila deteksi belum tersedia atau lebih tua dari `BATAS_UMUR_DETEKSI` (`1.0` detik). `Urutan` menjalankan `[Gate(), BolaHitam(), Biru()]`: saat sebuah fase mengembalikan `selesai=True`, fase berikutnya langsung dimulai dan dipanggil pada putaran yang sama. `PotretBoxY.proses(...)` dipanggil di setiap putaran dan aktif pada fase `BELOK_KIRI`, `CARI_BLUE`, dan `DEKATI_BLUE`.
+
+| Fase / Aksi | Tahap | Logika & Kriteria Selesai |
 |---|---|---|
-| `Gate` | GATE (count/3) | pusat bbox greenB dan redB sama-sama berada dalam rentang toleransi garis horizontal pada frame yang sama; pasangan yang hilang sebelum itu dihitung terlewati setelah 2 detik |
-| `BolaHitam` | TUNGGU_BLACK, BELOK_KIRI | belok kiri `SUDUT_BELOK_KIRI` tuntas (atau blueB terlihat) |
-| `Biru` | CARI_BLUE, DEKATI_BLUE | kotak blueB menyentuh garis horizontal |
-| `PotretBoxY` | aksi | maksimal `foto.MAKS_FOTO` foto, jeda `JEDA_FOTO_BOXY` |
+| `Gate` | `MENCARI`, `MENDEKATI`, `LEWAT` | Mengunci pasangan `greenB`–`redB` terdekat dengan `koridor_aman`. Hanya satu warna terlihat -> scan (`greenB` kanan, `redB` kiri). Terhitung lewat jika kedua pusat bbox masuk rentang garis horizontal (`0.8 ± 0.15`), atau hilang selama `DURASI_GATE_HILANG` (`2.0` detik). Selesai setelah 3 gate, atau setelah 2/3 gate jika tidak ada pasangan selama `2.0` detik. |
+| `BolaHitam` | `TUNGGU_BLACK`, `BELOK_KIRI` | Menuju `blackB` hingga berada di kiri garis vertikal (`x <= 0.1`) dan rentang garis horizontal (`0.8 ± 0.15`), lalu berbelok kiri `SUDUT_BELOK_KIRI` (`90°`). Selesai saat belok tuntas atau `blueB` sudah terlihat. |
+| `Biru` | `CARI_BLUE`, `DEKATI_BLUE` | Menyelesaikan sisa belok kiri (jika perlu), lalu mendekati `blueB` terbesar ke tengah frame hingga bbox menyentuh garis horizontal (`0.8`), lalu berhenti (`HOLD`). |
+| `PotretBoxY` | aksi pendamping | Memotret frame mentah saat bbox `BoxY` memotong garis tengah vertikal (`x1 <= lebar/2 <= x2`), maksimal `MAKS_FOTO_BOXY` (`1` foto). |
 
-## Kendali gerak adaptif
+## Kendali Gerak
 
-Perintah belok visual diskalakan menurut posisi target di frame. Laju maju
-dikurangi saat koreksi arah membesar atau ukuran target menunjukkan objek makin
-dekat; besar pengurangannya dapat diatur lewat
-`PENGURANGAN_KECEPATAN_BELOK` dan `PENGURANGAN_KECEPATAN_DEKAT` di `config.py`.
-Belok kiri setelah blackB memperlambat laju putar saat mendekati
-`SUDUT_BELOK_KIRI`. Perkiraan sudut ini mengintegrasikan perintah yaw-rate,
-bukan umpan balik kompas, sehingga respons kapal nyata dapat menyebabkan selisih.
-
-Menambah fase baru: buat kelas turunan `Fase` di `misi/`, isi `nama` dan `langkah()`,
-lalu masukkan ke daftar `Urutan([...])` di `misi_utama.py`.
+- **Mode `ackermann`:** Kapal tidak berhenti di tempat saat mengoreksi arah, melakukan scan satu warna, atau saat deteksi belum tersedia—kecepatan maju minimal memakai `LAJU_KOREKSI_ACKERMANN` (`0.8 m/s`).
+- **Belok proporsional & redaman tepi:** Pada `Gate` dan `Biru`, laju belok diskalakan terhadap jarak target ke garis vertikal tengah (maksimal `±LAJU_PUTAR`, `45°/s`). Khusus `Gate`, belok diredam saat buoy mendekati `TOLERANSI_TEPI_BUOY` (`5%` tepi layar) agar target tidak keluar frame.
 
 ## Tes
 
-    pip install pytest
-    python -m pytest
+```bash
+pip install pytest
+python -m pytest deteksi/test_deteksi_object.py
+```
 
-Tes memakai hasil deteksi buatan; tidak perlu kamera, YOLO, atau kapal.
-
-## Catatan
-
-- Batas jumlah foto ada di `misi/foto.py` (`MAKS_FOTO`), bukan di `config.py`.
+Tes memakai objek deteksi dan kapal tiruan sehingga tidak membutuhkan kamera, model YOLO, maupun koneksi MAVLink.
