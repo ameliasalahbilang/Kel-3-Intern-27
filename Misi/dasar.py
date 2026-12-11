@@ -8,6 +8,35 @@ dengan data deteksi buatan.
 
 from dataclasses import dataclass
 
+import config
+
+
+def _batasi_unit(nilai):
+    return max(0.0, min(1.0, nilai))
+
+
+def perintah_adaptif(
+    error_x,
+    laju_maju_maks,
+    laju_belok_maks,
+    kedekatan=0.0,
+    laju_maju_min=0.0,
+):
+    """Skalakan laju putar dari error visual dan redam laju saat berbelok/dekat."""
+    error_x = max(-1.0, min(1.0, error_x))
+    kedekatan = _batasi_unit(kedekatan)
+    belok = error_x * laju_belok_maks
+    intensitas_belok = abs(error_x)
+    faktor_maju = max(
+        0.0,
+        1.0
+        - config.PENGURANGAN_KECEPATAN_BELOK * intensitas_belok
+        - config.PENGURANGAN_KECEPATAN_DEKAT * kedekatan,
+    )
+    laju_maju_min = max(0.0, min(laju_maju_min, laju_maju_maks))
+    maju = max(laju_maju_min, laju_maju_maks * faktor_maju)
+    return maju, belok
+
 
 @dataclass(frozen=True)
 class Hasil:

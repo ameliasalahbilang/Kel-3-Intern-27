@@ -21,14 +21,14 @@ ukuran kotak hijau dan merah mirip (kedalaman sama), dan tiap buoy dipakai
 paling banyak satu pasangan, sehingga hijau gate dekat tidak dipasangkan dengan
 merah gate jauh.
 
-Deteksi basi (pengamatan None) membuat kapal berhenti dan membekukan waktu
-"gate hilang" dan "maju buta", jadi gangguan YOLO tidak disalahartikan sebagai
-gate yang sudah dilewati. Batas waktu (BATAS_WAKTU_GATE) memakai jam nyata.
+Deteksi basi (pengamatan None) menghentikan kapal dan membekukan waktu "gate
+hilang" dan "maju buta", jadi gangguan YOLO tidak disalahartikan sebagai gate
+yang sudah dilewati. Batas waktu (BATAS_WAKTU_GATE) memakai jam nyata.
 """
 
 import config
 from deteksi.visi import nama_kelas
-from misi.dasar import Fase, Hasil
+from misi.dasar import Fase, Hasil, perintah_adaptif
 from kapal import KapalError
 
 
@@ -138,25 +138,32 @@ def pasangan_terdekat_tengah(hasil, lebar_frame, tinggi_frame):
 def perintah_dari_pasangan(pasangan, lebar_frame):
     """Arahkan titik tengah gate ke garis vertikal tengah frame."""
     if pasangan is None:
-        return config.LAJU_KOREKSI_ACKERMANN, 0.0
+        return 0.0, 0.0
     if not pasangan["koridor_aman"]:
-        return config.LAJU_KOREKSI_ACKERMANN, 0.0
+        return 0.0, 0.0
 
     error_x = (pasangan["tengah_x"] - lebar_frame / 2) / (lebar_frame / 2)
+    rasio_lebar = pasangan.get("lebar_bola", 0.0) / lebar_frame
+    kedekatan = max(0.0, min(1.0, (rasio_lebar - 0.1) / 0.25))
+    laju_min = (
+        config.LAJU_KOREKSI_ACKERMANN
+        if config.MODEL_KENDARAAN == "ackermann"
+        else 0.0
+    )
+    maju_adaptif, belok = perintah_adaptif(
+        error_x,
+        config.LAJU_KEJAR,
+        config.LAJU_PUTAR,
+        kedekatan,
+        laju_min,
+    )
     toleransi = config.BATAS_TENGAH_KAMERA
     if abs(error_x) <= toleransi:
-        return config.LAJU_KEJAR, 0.0
-
-    belok = max(
-        -config.LAJU_PUTAR,
-        min(config.LAJU_PUTAR, error_x * config.LAJU_PUTAR),
-    )
+        return maju_adaptif, 0.0
     if belok < 0:
-        jarak_tepi = lebar_frame - max(
-            pasangan["hijau"][0], pasangan["merah"][0]
-        )
+        jarak_tepi = min(pasangan["hijau"][0], pasangan["merah"][0])
     elif belok > 0:
-        jarak_tepi = min(
+        jarak_tepi = lebar_frame - max(
             pasangan["hijau"][0], pasangan["merah"][0]
         )
     else:
@@ -165,7 +172,7 @@ def perintah_dari_pasangan(pasangan, lebar_frame):
     belok *= max(0.0, min(1.0, jarak_tepi / batas_tepi))
     if config.MODEL_KENDARAAN == "katamaran":
         return 0.0, belok
-    return config.LAJU_KOREKSI_ACKERMANN, belok
+    return maju_adaptif, belok
 
 
 # ------------------------------------------------------------- melacak satu gate
@@ -244,12 +251,35 @@ def pencarian_gate_dapat_dimulai(pengamatan):
     )
 
 
-def perintah_belok_pencarian(arah):
+def perintah_belok_pencarian(arah, hasil_deteksi=None, lebar_frame=None):
     """Belok di tempat untuk katamaran, atau maju koreksi untuk Ackermann."""
-    belok = arah * config.LAJU_PUTAR
-    maju = 0.0
-    if config.MODEL_KENDARAAN == "ackermann":
-        maju = config.LAJU_KOREKSI_ACKERMANN
+    intensitas = 1.0
+    if hasil_deteksi is not None and lebar_frame:
+        kelas = (
+            config.KELAS_BUOY_HIJAU if arah > 0 else config.KELAS_BUOY_MERAH
+        )
+        pusat_x = []
+        for box in hasil_deteksi.boxes:
+            if nama_kelas(hasil_deteksi, box) == kelas:
+                x1, _, x2, _ = box.xyxy[0].tolist()
+                pusat_x.append((x1 + x2) / 2)
+        if pusat_x:
+            intensitas = max(
+                0.2,
+                min(
+                    1.0,
+                    abs(sum(pusat_x) / len(pusat_x) - lebar_frame / 2)
+                    / (lebar_frame / 2),
+                ),
+            )
+    maju, belok = perintah_adaptif(
+        arah * intensitas,
+        config.LAJU_KOREKSI_ACKERMANN,
+        config.LAJU_PUTAR,
+        laju_maju_min=0.0,
+    )
+    if config.MODEL_KENDARAAN == "katamaran":
+        maju = 0.0
     return maju, belok
 
 
@@ -294,10 +324,10 @@ class Gate(Fase):
         self._waktu_terakhir = sekarang
         self._periksa_batas_waktu(sekarang)
         if pengamatan is None:
-            # Deteksi basi atau belum ada: tetap maju pelan (kapal tidak bisa berhenti),
-            # dan waktu yang lewat selama itu tidak dihitung sebagai gate hilang / maju buta.
+            # Jangan bergerak membabi buta; waktu ini tidak dihitung sebagai
+            # gate hilang atau maju buta.
             self._segar_sebelumnya = False
-            return Hasil(config.LAJU_KOREKSI_ACKERMANN, 0.0)
+            return Hasil(0.0, 0.0)
         if not self._segar_sebelumnya:
             dt = 0.0  # kapal diam pada selang sebelumnya
         self._segar_sebelumnya = True
@@ -364,11 +394,18 @@ class Gate(Fase):
                 arah = "kanan" if arah_terdeteksi > 0 else "kiri"
                 print(f"Hanya {warna} terdeteksi; scan berbelok ke {arah}.")
             self._arah_pencarian = arah_terdeteksi
-            return Hasil(*perintah_belok_pencarian(self._arah_pencarian))
-        self._arah_pencarian = 0
+            return Hasil(
+                *perintah_belok_pencarian(
+                    self._arah_pencarian, hasil_deteksi, lebar_frame
+                )
+            )
         if terdekat is not None:
+            if self._arah_pencarian:
+                return Hasil(*perintah_belok_pencarian(self._arah_pencarian))
             return Hasil(*perintah_dari_pasangan(terdekat, lebar_frame))
-        return Hasil(config.LAJU_KOREKSI_ACKERMANN, 0.0)
+        if self._arah_pencarian:
+            return Hasil(*perintah_belok_pencarian(self._arah_pencarian))
+        return Hasil(0.0, 0.0)
 
     def _dekati(self, pasangan, lebar_frame, tinggi_frame, dt):
         cocok = cari_pasangan_sama(self._target, pasangan)
@@ -418,6 +455,7 @@ class Gate(Fase):
         self._lama_lewat = 0.0
         return Hasil(config.LAJU_KEJAR, 0.0)
 
+    #ini sambungan dari config durasi lewat tadi
     def _lewat(self, dt, sekarang):
         """Maju lurus melewati gate, lalu mulai mencari gate berikutnya."""
         self._lama_lewat += dt

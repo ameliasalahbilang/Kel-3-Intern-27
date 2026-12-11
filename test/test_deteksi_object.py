@@ -201,8 +201,8 @@ def test_hijau_memerintahkan_belok_kanan_dan_merah_ke_kiri(monkeypatch):
     hasil_hijau = j_hijau.tick(FakeBox(0, [100, 100, 140, 140]))
     hasil_merah = j_merah.tick(FakeBox(1, [100, 100, 140, 140]))
 
-    assert hasil_hijau == Hasil(0.0, config.LAJU_PUTAR)
-    assert hasil_merah == Hasil(0.0, -config.LAJU_PUTAR)
+    assert hasil_hijau == Hasil(0.0, config.LAJU_PUTAR * 0.625)
+    assert hasil_merah == Hasil(0.0, -config.LAJU_PUTAR * 0.625)
 
 
 def test_scan_satu_warna_berlanjut_sampai_pasangan_aman_ditemukan(monkeypatch):
@@ -210,7 +210,7 @@ def test_scan_satu_warna_berlanjut_sampai_pasangan_aman_ditemukan(monkeypatch):
     j = Jalan(Gate())
 
     assert j.tick(FakeBox(0, [100, 100, 140, 140])) == Hasil(
-        0.0, config.LAJU_PUTAR
+        0.0, config.LAJU_PUTAR * 0.625
     )
     assert j.tick(
         FakeBox(0, [200, 100, 240, 140]),
@@ -228,7 +228,10 @@ def test_ackermann_maju_pelan_saat_scan_satu_warna(monkeypatch):
 
     hasil = j.tick(FakeBox(0, [100, 100, 140, 140]))
 
-    assert hasil == Hasil(config.LAJU_KOREKSI_ACKERMANN, config.LAJU_PUTAR)
+    assert hasil == Hasil(
+        config.LAJU_KOREKSI_ACKERMANN * 0.625,
+        config.LAJU_PUTAR * 0.625,
+    )
 
 
 def test_belok_gate_diredam_saat_bola_kanan_dekat_tepi(monkeypatch):

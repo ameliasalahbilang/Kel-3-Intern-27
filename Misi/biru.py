@@ -9,8 +9,7 @@ Dua tahap dalam satu fase:
 import config
 from deteksi.visi import kelas_terdeteksi, nama_kelas
 from kapal import KapalError
-from misi.bola_hitam import durasi_belok_minimum, perintah_belok_kiri
-from misi.dasar import Fase, Hasil
+from misi.dasar import Fase, Hasil, perintah_adaptif
 
 
 def bola_biru_terbesar(hasil, lebar_frame, tinggi_frame):
@@ -29,30 +28,32 @@ def bola_biru_terbesar(hasil, lebar_frame, tinggi_frame):
                 "tengah_x_norm": ((x1 + x2) / 2) / lebar_frame,
                 "atas_y_norm": y1 / tinggi_frame,
                 "bawah_y_norm": y2 / tinggi_frame,
+                "luas_norm": luas / (lebar_frame * tinggi_frame),
             }
     return bola_terbesar
 
 
-def perintah_cari_blue(blue_terlihat, durasi_cari):
-    if durasi_cari < durasi_belok_minimum():
-        return perintah_belok_kiri()
-    if blue_terlihat:
-        return None
-    return config.LAJU_CARI_BLUE, 0.0
-
-
 def perintah_ke_bola_biru(bola_biru):
     error_x = 2 * bola_biru["tengah_x_norm"] - 1
-    if abs(error_x) <= config.BATAS_TENGAH_KAMERA:
-        return config.LAJU_CARI_BLUE, 0.0
-
-    belok = max(
-        -config.LAJU_PUTAR,
-        min(config.LAJU_PUTAR, error_x * config.LAJU_PUTAR),
+    batas_mulai_lambat = config.AMBANG_LUAS_BOLA_BIRU * 0.1
+    kedekatan = max(
+        0.0,
+        (bola_biru["luas_norm"] - batas_mulai_lambat)
+        / (config.AMBANG_LUAS_BOLA_BIRU - batas_mulai_lambat),
     )
+    laju_min = min(config.LAJU_KOREKSI_ACKERMANN, config.LAJU_CARI_BLUE)
+    maju, belok = perintah_adaptif(
+        error_x,
+        config.LAJU_CARI_BLUE,
+        config.LAJU_PUTAR,
+        kedekatan,
+        laju_min,
+    )
+    if abs(error_x) <= config.BATAS_TENGAH_KAMERA:
+        return maju, 0.0
     if config.MODEL_KENDARAAN == "katamaran":
         return 0.0, belok
-    return config.LAJU_KOREKSI_ACKERMANN, belok
+    return maju, belok
 
 
 class Biru(Fase):
@@ -98,7 +99,7 @@ class Biru(Fase):
             return Hasil(config.LAJU_KOREKSI_ACKERMANN, 0.0)
         if durasi_fase > config.DURASI_CARI_BLUE:
             raise KapalError("Batas waktu mencari blueB tercapai.")
-        return Hasil(*perintah_cari_blue(False, durasi_fase))
+        return Hasil(config.LAJU_CARI_BLUE, 0.0)
 
     def _dekati_blue(self, pengamatan, sekarang):
         if sekarang - self._mulai_dekati > config.DURASI_DEKATI_BLUE:
@@ -110,15 +111,19 @@ class Biru(Fase):
         )
         if bola_biru is None:
             return Hasil(config.LAJU_KOREKSI_ACKERMANN, 0.0)
-        if (
+        menyentuh_garis = (
             bola_biru["atas_y_norm"]
             <= config.POSISI_GARIS_HORIZONTAL
             <= bola_biru["bawah_y_norm"]
-        ):
+        )
+        error_x = 2 * bola_biru["tengah_x_norm"] - 1
+        if menyentuh_garis and abs(error_x) <= config.BATAS_TENGAH_KAMERA:
             print(
                 "blueB menyentuh garis horizontal putih; kapal berhenti "
                 "dan beralih ke HOLD."
             )
             return Hasil(0.0, 0.0, selesai=True)
         maju, belok = perintah_ke_bola_biru(bola_biru)
+        if menyentuh_garis:
+            return Hasil(0.0, belok)
         return Hasil(maju, belok)

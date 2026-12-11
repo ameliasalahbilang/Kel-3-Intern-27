@@ -39,6 +39,14 @@ def validasi_config():
         )
     if config.SUDUT_BELOK_KIRI <= 0:
         raise KapalError("SUDUT_BELOK_KIRI harus lebih besar dari 0.")
+    if not 0 <= config.PENGURANGAN_KECEPATAN_BELOK <= 1:
+        raise KapalError(
+            "PENGURANGAN_KECEPATAN_BELOK harus di antara 0 dan 1."
+        )
+    if not 0 <= config.PENGURANGAN_KECEPATAN_DEKAT <= 1:
+        raise KapalError(
+            "PENGURANGAN_KECEPATAN_DEKAT harus di antara 0 dan 1."
+        )
     if not 0 < config.BATAS_TENGAH_KAMERA < 0.5:
         raise KapalError("BATAS_TENGAH_KAMERA harus di antara 0 dan 0.5.")
     if not 0 < config.TOLERANSI_TEPI_BUOY < 0.5:
@@ -65,6 +73,10 @@ def validasi_config():
         raise KapalError("CONFIDENCE_YOLO harus di antara 0 dan 1.")
     if not config.RASIO_BUKA_AMAN_GATE > 0:
         raise KapalError("RASIO_BUKA_AMAN_GATE harus lebih besar dari 0.")
+    if not 0.0 < config.AMBANG_LUAS_BOLA_BIRU <= 1.0:
+        raise KapalError(
+            "AMBANG_LUAS_BOLA_BIRU harus di atas 0 dan paling besar 1."
+        )
     if min(
         config.DURASI_TUNGGU_BLACK,
         config.DURASI_CARI_BLUE,

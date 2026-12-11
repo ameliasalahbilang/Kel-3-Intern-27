@@ -17,6 +17,11 @@ Selalu dari folder root repository:
 3. Misi berjalan otomatis. Tekan `q` di jendela preview atau `Ctrl+C` untuk berhenti;
    kapal otomatis di-HOLD dan disarm.
 
+`config_1.py` adalah profil awal kapal fisik, bukan konfigurasi aktif. Program masih
+mengimpor `config.py`; sebelum uji, salin nilai profil yang sudah diverifikasi ke
+`config.py`, lalu ganti `COMx` dan indeks kamera dengan perangkat aktual. Profil ini
+membatasi laju misi awal ke 0,5 m/s, meskipun batas kerasnya 2 m/s.
+
 Skrip latihan di `settings/` mengimpor `config` dan `kapal` dari root, jadi jalankan
 dengan `PYTHONPATH=.` (PowerShell: `$env:PYTHONPATH="."`), misalnya
 `python settings/01_cek_koneksi.py`.
@@ -63,6 +68,16 @@ sesudah gate, jadi foto bukan fase berurutan).
 | `Biru` | CARI_BLUE, DEKATI_BLUE | kotak blueB menyentuh garis horizontal |
 | `PotretBoxY` | aksi | maksimal `foto.MAKS_FOTO` foto, jeda `JEDA_FOTO_BOXY` |
 
+## Kendali gerak adaptif
+
+Perintah belok visual diskalakan menurut posisi target di frame. Laju maju
+dikurangi saat koreksi arah membesar atau ukuran target menunjukkan objek makin
+dekat; besar pengurangannya dapat diatur lewat
+`PENGURANGAN_KECEPATAN_BELOK` dan `PENGURANGAN_KECEPATAN_DEKAT` di `config.py`.
+Belok kiri setelah blackB memperlambat laju putar saat mendekati
+`SUDUT_BELOK_KIRI`. Perkiraan sudut ini mengintegrasikan perintah yaw-rate,
+bukan umpan balik kompas, sehingga respons kapal nyata dapat menyebabkan selisih.
+
 Menambah fase baru: buat kelas turunan `Fase` di `misi/`, isi `nama` dan `langkah()`,
 lalu masukkan ke daftar `Urutan([...])` di `misi_utama.py`.
 
@@ -75,6 +90,4 @@ Tes memakai hasil deteksi buatan; tidak perlu kamera, YOLO, atau kapal.
 
 ## Catatan
 
-- Belok kiri berbasis waktu (`SUDUT_BELOK_KIRI / LAJU_PUTAR_MISI_2` detik), bukan kompas.
-  Kalau respons kapal berbeda dari perkiraan, sudut sebenarnya bisa meleset.
 - Batas jumlah foto ada di `misi/foto.py` (`MAKS_FOTO`), bukan di `config.py`.

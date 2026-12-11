@@ -49,7 +49,7 @@ def test_black_di_kanan_garis_dikoreksi_ke_kanan_dengan_belok_proporsional():
 
     hasil = fase.langkah(pengamatan, 1.0)
 
-    assert hasil.maju == 0.0
+    assert hasil.maju == config.LAJU_KOREKSI_ACKERMANN * 0.76
     assert hasil.belok == config.LAJU_PUTAR_MISI_2 * 0.4
     assert fase.nama == BolaHitam.TUNGGU
 
@@ -63,7 +63,7 @@ def test_black_di_kiri_garis_tetapi_di_luar_rentang_horizontal_maju_pelan():
 
     hasil = fase.langkah(pengamatan, 1.0)
 
-    assert hasil == Hasil(config.LAJU_CARI_BLUE, 0.0)
+    assert hasil == Hasil(config.LAJU_KOREKSI_ACKERMANN, 0.0)
     assert fase.nama == BolaHitam.TUNGGU
 
 
@@ -80,7 +80,11 @@ def test_black_masuk_kedua_garis_memulai_belok_kiri():
         pengamatan.hasil, pengamatan.lebar, pengamatan.tinggi
     )
     assert fase.nama == BolaHitam.BELOK
-    assert hasil == Hasil(0.0, -config.LAJU_PUTAR_MISI_2)
+    assert hasil == Hasil(
+        config.LAJU_KOREKSI_ACKERMANN
+        * (1.0 - config.PENGURANGAN_KECEPATAN_BELOK),
+        -config.LAJU_PUTAR_MISI_2,
+    )
 
 
 def test_tanpa_black_kapal_melanjutkan_scan_ke_kiri():
@@ -93,7 +97,16 @@ def test_tanpa_black_kapal_melanjutkan_scan_ke_kiri():
 
     hasil = fase.langkah(pengamatan, 1.0)
 
-    assert hasil == Hasil(0.0, -config.LAJU_PUTAR_CARI_BLACK)
+    assert hasil == Hasil(
+        config.LAJU_KOREKSI_ACKERMANN
+        * (
+            1.0
+            - config.PENGURANGAN_KECEPATAN_BELOK
+            * config.LAJU_PUTAR_CARI_BLACK
+            / config.LAJU_PUTAR_MISI_2
+        ),
+        -config.LAJU_PUTAR_CARI_BLACK,
+    )
     assert abs(hasil.belok) < abs(-config.LAJU_PUTAR_MISI_2)
 
 

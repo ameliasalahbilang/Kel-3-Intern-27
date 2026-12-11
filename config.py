@@ -44,8 +44,8 @@ DAFTAR_GERAK = [
 
 # -------------------------------------------------- 04_deteksi_objek.py
 # Gunakan indeks webcam atau path file video.
-SUMBER_KAMERA = r"C:/Users/HP/Downloads/202612072052.mp4"
-MODEL_YOLO = r"C:/Users/HP/Desktop/UniversitasSebelasMaret/Course/Project_InternBengawan/Kel-3-Intern-27/deteksi/best_openvino_model" # isi path yolo
+SUMBER_KAMERA = 0#r"D:/belajar_python/connect_sitl/src/202612072052.mp4"
+MODEL_YOLO = r"D:/belajar_python/Kel-3-Intern-27/deteksi/best_openvino_model" # isi path yolo
 CONFIDENCE_YOLO = 0.5  # confidence 5%
 KELAS_BOX_KUNING = "BoxY"
 KELAS_BOLA_HITAM = "blackB"
@@ -70,6 +70,8 @@ LAJU_PUTAR_CARI_BLACK = 12.0  # derajat/detik; scan kiri saat blackB tidak terli
 LAJU_PUTAR_MISI_2 = 30.0  # derajat/detik; belok kiri perlahan setelah blackB
 LAJU_CARI_BLUE = 1.0  # m/s, bergerak pelan supaya belokan kapal terasa
 SUDUT_BELOK_KIRI = 90.0  # derajat minimum sebelum mulai mendekati blueB
+PENGURANGAN_KECEPATAN_BELOK = 0.6  # proporsi pengurangan laju saat koreksi arah
+PENGURANGAN_KECEPATAN_DEKAT = 0.5  # proporsi pengurangan laju saat target dekat
 DURASI_KONTROL = 0.2  # detik; interval pendek agar MAVLink terus diproses
 BATAS_UMUR_DETEKSI = 1.0  # detik; deteksi basi membuat kapal berhenti
 BATAS_TUNGGU_KAMERA = 10.0  # detik untuk frame awal
@@ -78,7 +80,12 @@ DURASI_TUNGGU_BLACK = 120.0  # batas waktu menunggu blackB setelah gate
 DURASI_CARI_BLUE = 120.0  # batas waktu belok kiri mencari blueB
 DURASI_DEKATI_BLUE = 120.0  # batas waktu mendekati blueB
 DURASI_GATE_HILANG = 2.0  # gate hilang sebelum garis selama ini -> dianggap terlewati
+
+
+#ilangin gasi
 DURASI_MAJU_BUTA_GATE = 3.0  # detik maju lurus setelah gate dihitung
+
+
 BATAS_WAKTU_GATE = 120.0  # detik; batas mencari atau mendekati satu gate sebelum misi berhenti
 RASIO_UKURAN_BUOY_PASANGAN = 2.0  # lebar kotak hijau dan merah satu gate maksimal berbeda sekian kali
 TOLERANSI_LACAK_GATE = 0.08  # proporsi lebar frame; pergeseran maksimal gate yang dilacak antar pengamatan
