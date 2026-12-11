@@ -12,9 +12,12 @@ def validasi_config():
         )
     cek_batas(config.LAJU_KEJAR, config.LAJU_PUTAR)
     cek_batas(0.0, -config.LAJU_PUTAR)
+    cek_batas(0.0, -config.LAJU_PUTAR_CARI_BLACK)
     cek_batas(0.0, -config.LAJU_PUTAR_MISI_2)
     if config.LAJU_KEJAR < 0 or config.LAJU_PUTAR <= 0:
         raise KapalError("LAJU_KEJAR harus >= 0 dan LAJU_PUTAR harus > 0.")
+    if config.LAJU_PUTAR_CARI_BLACK <= 0:
+        raise KapalError("LAJU_PUTAR_CARI_BLACK harus lebih besar dari 0.")
     if config.LAJU_PUTAR_MISI_2 <= 0:
         raise KapalError("LAJU_PUTAR_MISI_2 harus lebih besar dari 0.")
     if config.LAJU_CARI_BLUE <= 0:
@@ -26,6 +29,10 @@ def validasi_config():
                 "tidak boleh melebihi LAJU_KEJAR."
             )
         cek_batas(config.LAJU_KOREKSI_ACKERMANN, config.LAJU_PUTAR)
+        cek_batas(
+            config.LAJU_KOREKSI_ACKERMANN,
+            -config.LAJU_PUTAR_CARI_BLACK,
+        )
         cek_batas(
             config.LAJU_KOREKSI_ACKERMANN,
             -config.LAJU_PUTAR_MISI_2,

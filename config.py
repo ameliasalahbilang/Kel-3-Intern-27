@@ -66,6 +66,7 @@ AMBANG_LUAS_BOLA_BIRU = 0.30  # proporsi frame; berhenti pada pendekatan dekat
 LAJU_KEJAR = 2.0  # m/s, maju di antara pasangan buoy
 LAJU_KOREKSI_ACKERMANN = 0.8  # m/s saat mengoreksi arah tanpa berhenti total
 LAJU_PUTAR = 45.0  # derajat/detik, target di kiri/kanan
+LAJU_PUTAR_CARI_BLACK = 12.0  # derajat/detik; scan kiri saat blackB tidak terlihat
 LAJU_PUTAR_MISI_2 = 30.0  # derajat/detik; belok kiri perlahan setelah blackB
 LAJU_CARI_BLUE = 1.0  # m/s, bergerak pelan supaya belokan kapal terasa
 SUDUT_BELOK_KIRI = 90.0  # derajat minimum sebelum mulai mendekati blueB

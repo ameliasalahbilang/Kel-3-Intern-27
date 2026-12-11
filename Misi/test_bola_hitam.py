@@ -93,4 +93,13 @@ def test_tanpa_black_kapal_melanjutkan_scan_ke_kiri():
 
     hasil = fase.langkah(pengamatan, 1.0)
 
-    assert hasil == Hasil(0.0, -config.LAJU_PUTAR_MISI_2)
+    assert hasil == Hasil(0.0, -config.LAJU_PUTAR_CARI_BLACK)
+    assert abs(hasil.belok) < abs(-config.LAJU_PUTAR_MISI_2)
+
+
+def test_tanpa_pengamatan_kapal_berhenti_dan_tidak_scan():
+    fase = fase_black()
+
+    hasil = fase.langkah(None, 1.0)
+
+    assert hasil == Hasil(0.0, 0.0)

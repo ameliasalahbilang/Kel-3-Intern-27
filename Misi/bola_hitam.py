@@ -1,9 +1,10 @@
 """Misi 2: tempatkan bola hitam di kiri dan pada garis horizontal, lalu belok.
 
 Dua tahap dalam satu fase:
-  TUNGGU_BLACK : saat blackB tidak terlihat, putar kiri untuk mencari. Jika
-                 terlihat di kanan garis vertikal, koreksi ke kanan perlahan;
-                 setelah berada di kiri garis, maju sampai sejajar horizontal.
+  TUNGGU_BLACK : saat blackB tidak terlihat, scan kiri dengan laju rendah.
+                 Jika terlihat di kanan garis vertikal, koreksi ke kanan
+                 perlahan; setelah berada di kiri garis, maju sampai sejajar
+                 horizontal.
   BELOK_KIRI   : berputar ke kiri sebesar SUDUT_BELOK_KIRI (berbasis waktu:
                  SUDUT_BELOK_KIRI / LAJU_PUTAR_MISI_2 detik).
 Fase selesai saat belok kiri tuntas, atau lebih awal bila blueB sudah terlihat
@@ -85,6 +86,15 @@ def perintah_belok_kiri():
     return laju_maju, -config.LAJU_PUTAR_MISI_2
 
 
+def perintah_scan_black():
+    laju_maju = (
+        0.0
+        if config.MODEL_KENDARAAN == "katamaran"
+        else config.LAJU_KOREKSI_ACKERMANN
+    )
+    return laju_maju, -config.LAJU_PUTAR_CARI_BLACK
+
+
 def perintah_koreksi_bola_hitam(tengah_x, lebar_frame):
     garis_x = lebar_frame * config.POSISI_GARIS_VERTIKAL_BOLA_HITAM
     error_x = max(0.0, (tengah_x - garis_x) / lebar_frame)
@@ -145,7 +155,7 @@ class BolaHitam(Fase):
             raise KapalError("Batas waktu menunggu deteksi blackB tercapai.")
         if pengamatan is not None:
             if not black_terlihat:
-                return Hasil(*perintah_belok_kiri())
+                return Hasil(*perintah_scan_black())
             garis_x = (
                 pengamatan.lebar * config.POSISI_GARIS_VERTIKAL_BOLA_HITAM
             )
