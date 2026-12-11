@@ -216,7 +216,7 @@ class Visi:
             pengamatan = self._pengamatan
             frame = self._frame
         if pengamatan is not None:
-            gambar = gambar_panduan(cv2, pengamatan.plot.copy(), pasangan)
+            gambar = pengamatan.frame.copy()
         elif frame is not None:
             gambar = frame.copy()
         else:

@@ -32,30 +32,35 @@ WARNA_YA = (0, 255, 0)
 WARNA_TIDAK = (0, 0, 255)
 
 
-def _tampilkan(visi, teks_fase):
-    """Gambar preview: status blackB dan panduan garis gate/bola."""
-    pengamatan = visi.terbaru()
-    black_di_target = False
-    pasangan = None
-    if pengamatan is not None:
-        black_di_target = bola_hitam.black_di_area_target(
-            pengamatan.hasil, pengamatan.lebar, pengamatan.tinggi
-        )
-        pasangan = gate.pasangan_terdekat_tengah(
-            pengamatan.hasil, pengamatan.lebar, pengamatan.tinggi
-        )
-    teks_black = (
-        f"BLACK TARGET X<={config.POSISI_GARIS_VERTIKAL_BOLA_HITAM:.0%}, "
-        f"Y+/-{config.TOLERANSI_BOLA_HITAM_GARIS:.0%}: "
-        f"{'YA' if black_di_target else 'TIDAK'}"
-    )
-    visi.tampilkan(
-        [
-            (f"FASE: {teks_fase}", WARNA_FASE),
-            (teks_black, WARNA_YA if black_di_target else WARNA_TIDAK),
-        ],
-        pasangan,
-    )
+_waktu_tampil_terakhir = None
+
+
+def _hitung_fps():
+    global _waktu_tampil_terakhir
+    sekarang = time.monotonic()
+    if _waktu_tampil_terakhir is None:
+        _waktu_tampil_terakhir = sekarang
+        return 0.0
+    selisih = sekarang - _waktu_tampil_terakhir
+    _waktu_tampil_terakhir = sekarang
+    return (1.0 / selisih) if selisih > 0 else 0.0
+
+
+def _tampilkan(visi, teks_fase, hasil=None):
+    """Gambar preview: teks fase, FPS, dan arah gerak/derajat belok."""
+    fps = _hitung_fps()
+    baris = [
+        (f"FASE: {teks_fase}", WARNA_FASE),
+        (f"FPS: {fps:.1f}", WARNA_FASE),
+    ]
+    if hasil is not None:
+        if hasil.belok > 0:
+            baris.append((f"BELOK: KANAN {abs(hasil.belok):.1f} deg/s", WARNA_FASE))
+        elif hasil.belok < 0:
+            baris.append((f"BELOK: KIRI {abs(hasil.belok):.1f} deg/s", WARNA_FASE))
+        else:
+            baris.append(("ARAH: LURUS", WARNA_FASE))
+    visi.tampilkan(baris)
 
 
 def _label_fase(fase):
@@ -113,7 +118,6 @@ def misi(kapal):
 
         while not urutan.selesai:
             visi.periksa_error()
-            _tampilkan(visi, _label_fase(urutan.aktif))
 
             sekarang = time.monotonic()
             pengamatan = visi.terbaru()
@@ -122,6 +126,7 @@ def misi(kapal):
 
             potret.proses(urutan.aktif, pengamatan)
             hasil = urutan.langkah(pengamatan, sekarang)
+            _tampilkan(visi, _label_fase(urutan.aktif), hasil)
 
             cek_batas(hasil.maju, hasil.belok)
             kapal.gerak(hasil.maju, hasil.belok, config.DURASI_KONTROL)

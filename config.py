@@ -54,7 +54,7 @@ KELAS_BUOY_HIJAU = "greenB"
 KELAS_BUOY_MERAH = "redB"
 UKURAN_INPUT_YOLO = 512
 UKURAN_PREVIEW = (640, 480)  # lebar, tinggi jendela
-MODEL_KENDARAAN = "katamaran"  # "katamaran" atau "ackermann"
+MODEL_KENDARAAN = "ackermann"  # "katamaran" atau "ackermann"
 POSISI_GARIS_HORIZONTAL = 0.8  # posisi garis dari atas frame (0.8 = 80%)
 TOLERANSI_BOLA_HITAM_GARIS = 0.15  # toleransi vertikal blackB dari garis
 POSISI_GARIS_VERTIKAL_BOLA_HITAM = 0.1  # garis acuan x dari kiri frame

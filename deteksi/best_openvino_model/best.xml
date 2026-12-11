@@ -12324,8 +12324,8 @@
 		<edge from-layer="635" from-port="2" to-layer="636" to-port="0" />
 	</edges>
 	<rt_info>
-		<info name="OpenVINO Runtime" value="2026.5.0-23836-f36b4c17f38-releases/2026/5" />
-		<Runtime_version value="2026.5.0-23836-f36b4c17f38-releases/2026/5" />
+		<info name="OpenVINO Runtime" value="2026.5.1-23908-ab249a03430-releases/2026/5.1" />
+		<Runtime_version value="2026.5.1-23908-ab249a03430-releases/2026/5.1" />
 		<conversion_parameters>
 			<framework value="pytorch" />
 			<is_python_object value="True" />

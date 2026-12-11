@@ -138,9 +138,9 @@ def pasangan_terdekat_tengah(hasil, lebar_frame, tinggi_frame):
 def perintah_dari_pasangan(pasangan, lebar_frame):
     """Arahkan titik tengah gate ke garis vertikal tengah frame."""
     if pasangan is None:
-        return 0.0, 0.0
+        return config.LAJU_KOREKSI_ACKERMANN, 0.0
     if not pasangan["koridor_aman"]:
-        return 0.0, 0.0
+        return config.LAJU_KOREKSI_ACKERMANN, 0.0
 
     error_x = (pasangan["tengah_x"] - lebar_frame / 2) / (lebar_frame / 2)
     toleransi = config.BATAS_TENGAH_KAMERA
@@ -294,10 +294,10 @@ class Gate(Fase):
         self._waktu_terakhir = sekarang
         self._periksa_batas_waktu(sekarang)
         if pengamatan is None:
-            # Deteksi basi atau belum ada: berhenti, dan waktu yang lewat
-            # selama itu tidak dihitung sebagai gate hilang / maju buta.
+            # Deteksi basi atau belum ada: tetap maju pelan (kapal tidak bisa berhenti),
+            # dan waktu yang lewat selama itu tidak dihitung sebagai gate hilang / maju buta.
             self._segar_sebelumnya = False
-            return Hasil(0.0, 0.0)
+            return Hasil(config.LAJU_KOREKSI_ACKERMANN, 0.0)
         if not self._segar_sebelumnya:
             dt = 0.0  # kapal diam pada selang sebelumnya
         self._segar_sebelumnya = True
@@ -364,11 +364,11 @@ class Gate(Fase):
                 arah = "kanan" if arah_terdeteksi > 0 else "kiri"
                 print(f"Hanya {warna} terdeteksi; scan berbelok ke {arah}.")
             self._arah_pencarian = arah_terdeteksi
-        if self._arah_pencarian:
             return Hasil(*perintah_belok_pencarian(self._arah_pencarian))
+        self._arah_pencarian = 0
         if terdekat is not None:
             return Hasil(*perintah_dari_pasangan(terdekat, lebar_frame))
-        return Hasil(0.0, 0.0)
+        return Hasil(config.LAJU_KOREKSI_ACKERMANN, 0.0)
 
     def _dekati(self, pasangan, lebar_frame, tinggi_frame, dt):
         cocok = cari_pasangan_sama(self._target, pasangan)
@@ -390,7 +390,7 @@ class Gate(Fase):
         if self._lama_hilang < config.DURASI_GATE_HILANG:
             # Mungkin hanya dropout atau buoy keluar dari frame: jangan berhenti
             # di depan gate, pertahankan arah.
-            return Hasil(config.LAJU_KEJAR if self._pernah_maju else 0.0, 0.0)
+            return Hasil(config.LAJU_KEJAR if self._pernah_maju else config.LAJU_KOREKSI_ACKERMANN, 0.0)
         print(
             f"Pasangan gate hilang selama {config.DURASI_GATE_HILANG:g} detik; "
             "dianggap terlewati."

@@ -1,7 +1,7 @@
-description: Ultralytics YOLO26n model trained on /datasets/bengawanuv-supra-ultimatev1-bengawansupraultimateyolo26-25ed03ec/data.yaml
+description: Ultralytics YOLO26n model trained on /datasets/magang-bengawan-asv-c163dfae/data.yaml
 author: Ultralytics
-date: "2026-12-10T09:40:19.296711+00:00"
-version: "8.4.228"
+date: "2026-12-11T05:33:13.987906+00:00"
+version: "8.4.232"
 license: AGPL-3.0 License (https://ultralytics.com/license)
 docs: https://docs.ultralytics.com
 stride: 32
@@ -26,9 +26,3 @@ args:
   dynamic: false
 channels: 3
 end2end: false
-colors:
-- "#ffca23"
-- "#000000"
-- "#09c5e5"
-- "#00dfb7"
-- "#ef4444"

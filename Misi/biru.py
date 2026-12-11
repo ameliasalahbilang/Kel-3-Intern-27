@@ -95,7 +95,7 @@ class Biru(Fase):
             self._tahap = self.DEKATI
             self._mulai_dekati = sekarang
             print("blueB terdeteksi setelah belok kiri; mulai pendekatan.")
-            return Hasil(0.0, 0.0)
+            return Hasil(config.LAJU_KOREKSI_ACKERMANN, 0.0)
         if durasi_fase > config.DURASI_CARI_BLUE:
             raise KapalError("Batas waktu mencari blueB tercapai.")
         return Hasil(*perintah_cari_blue(False, durasi_fase))
@@ -109,7 +109,7 @@ class Biru(Fase):
             else None
         )
         if bola_biru is None:
-            return Hasil(0.0, 0.0)
+            return Hasil(config.LAJU_KOREKSI_ACKERMANN, 0.0)
         if (
             bola_biru["atas_y_norm"]
             <= config.POSISI_GARIS_HORIZONTAL

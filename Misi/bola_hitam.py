@@ -155,7 +155,7 @@ class BolaHitam(Fase):
             raise KapalError("Batas waktu menunggu deteksi blackB tercapai.")
         if pengamatan is not None:
             if not black_terlihat:
-                return Hasil(*perintah_scan_black())
+                return Hasil(config.LAJU_KOREKSI_ACKERMANN, 0.0)
             garis_x = (
                 pengamatan.lebar * config.POSISI_GARIS_VERTIKAL_BOLA_HITAM
             )
@@ -166,7 +166,7 @@ class BolaHitam(Fase):
                     )
                 )
             return Hasil(config.LAJU_CARI_BLUE, 0.0)
-        return Hasil(0.0, 0.0)
+        return Hasil(config.LAJU_KOREKSI_ACKERMANN, 0.0)
 
     def _belok_kiri(self, pengamatan, sekarang):
         durasi_cari = sekarang - self.mulai_belok
