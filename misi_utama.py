@@ -116,6 +116,7 @@ def misi(kapal):
         potret = PotretBoxY()
         urutan.mulai(time.monotonic())
 
+        terakhir_kirim = 0.0
         while not urutan.selesai:
             visi.periksa_error()
 
@@ -129,7 +130,20 @@ def misi(kapal):
             _tampilkan(visi, _label_fase(urutan.aktif), hasil)
 
             cek_batas(hasil.maju, hasil.belok)
-            kapal.gerak(hasil.maju, hasil.belok, config.DURASI_KONTROL)
+            if sekarang - terakhir_kirim >= config.DURASI_KONTROL:
+                if hasattr(kapal, "kirim_gerak"):
+                    kapal.baca(timeout=0.001)
+                    if getattr(kapal, "mode", "GUIDED") != "GUIDED":
+                        raise KapalError(
+                            f"Mode berubah ke {kapal.mode}. Program berhenti."
+                        )
+                    if not getattr(kapal, "armed", True):
+                        raise KapalError("Kapal DISARMED. Program berhenti.")
+                    kapal.kirim_gerak(hasil.maju, hasil.belok)
+                else:
+                    kapal.gerak(hasil.maju, hasil.belok, config.DURASI_KONTROL)
+                terakhir_kirim = sekarang
+            time.sleep(0.01)
         print(
             f"Misi buoy selesai. Foto BoxY tersimpan: "
             f"{potret.jumlah}/{MAKS_FOTO} di {config.FOLDER_FOTO}"

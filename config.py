@@ -6,7 +6,7 @@ from pathlib import Path
 # SITL di device lain  : "tcp:192.168.1.20:5762"  (isi dengan IP Device B)
 # SITL di device ini   : "tcp:127.0.0.1:5762"
 # Pixhawk lewat USB    : "/dev/ttyACM0" (Linux) atau "COM5" (Windows)
-ALAMAT = "tcp:127.0.0.1:5762" # masi pake SITL, kenapa bang? karena masi pake 127 & 5762, nanti kalo udah kapal landas, pake "COM5" atau "/dev/ttyACM0"
+ALAMAT = "/dev/ttyACM0" # masi pake SITL, kenapa bang? karena masi pake 127 & 5762, nanti kalo udah kapal landas, pake "COM5" atau "/dev/ttyACM0"
 BAUD = 115200  # hanya untuk port serial, radio telemetri biasanya 57600
 
 ID_PROGRAM = 254  # jangan 255, itu ID Mission Planner
@@ -45,7 +45,7 @@ DAFTAR_GERAK = [
 # -------------------------------------------------- 04_deteksi_objek.py
 # Gunakan indeks webcam atau path file video.
 SUMBER_KAMERA = 0#r"D:/belajar_python/connect_sitl/src/202612072052.mp4"
-MODEL_YOLO = r"D:/belajar_python/Kel-3-Intern-27/deteksi/best_openvino_model" # isi path yolo
+MODEL_YOLO = r"deteksi/best_openvino_model" # isi path yolo
 CONFIDENCE_YOLO = 0.5  # confidence 5%
 KELAS_BOX_KUNING = "BoxY"
 KELAS_BOLA_HITAM = "blackB"
