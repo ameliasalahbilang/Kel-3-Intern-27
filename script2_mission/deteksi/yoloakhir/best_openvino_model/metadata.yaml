@@ -1,0 +1,27 @@
+description: Ultralytics YOLO26n model trained on /datasets/dataset-akhir-f8194df2/data.yaml
+author: Ultralytics
+date: "2026-12-11T21:02:47.824231+00:00"
+version: "8.4.234"
+license: AGPL-3.0 License (https://ultralytics.com/license)
+docs: https://docs.ultralytics.com
+stride: 32
+task: detect
+head: Detect
+batch: 1
+imgsz:
+- 512
+- 512
+names:
+  0: BoxY
+  1: blackB
+  2: blueB
+args:
+  data: null
+  batch: 1
+  fraction: 1.0
+  quantize: 32
+  nms: null
+  embed: null
+  dynamic: false
+channels: 3
+end2end: false
