@@ -1,6 +1,6 @@
 description: Ultralytics YOLO26n model trained on /datasets/magang-bengawan-asv-c163dfae/data.yaml
 author: Ultralytics
-date: "2026-12-11T05:33:13.987906+00:00"
+date: "2026-12-11T05:42:26.304351+00:00"
 version: "8.4.232"
 license: AGPL-3.0 License (https://ultralytics.com/license)
 docs: https://docs.ultralytics.com
@@ -26,3 +26,9 @@ args:
   dynamic: false
 channels: 3
 end2end: false
+colors:
+- "#eaff00"
+- "#000000"
+- "#0061ff"
+- "#00ff5e"
+- "#ff0303"
